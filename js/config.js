@@ -86,6 +86,8 @@ export const NAV_GROUPS = ["Pilotage","Général","Finance","Offre","Décision",
 // sidebar interminable ni casser les favoris existants.
 export const LEGACY_SUBPAGES=Object.fromEntries(Object.entries(SECTIONS).map(([key,value])=>[key,value.subpages||[]]));
 for(const [key,pages] of Object.entries(NATIVE_PAGES))if(SECTIONS[key])SECTIONS[key].subpages=pages.every(p=>p.id.startsWith('pilotage-'))?[...(SECTIONS[key].subpages||[]),...pages]:pages;
+SECTIONS.people.subpages = [...SECTIONS.people.subpages,
+  p("Dossiers de collaboration", "collaborations", "Examinez les demandes transmises à Squared Group.", "document", ["reviewPeople"])];
 SECTIONS.communications={title:"Communication",group:"Communication",permissions:["manageTeam"],subpages:NATIVE_PAGES.communications};
 SECTIONS.siteSystem={title:"Mes sites",group:"Administration",permissions:["manageCMS"],subpages:NATIVE_PAGES.siteSystem};
 SECTIONS.trash={title:"Corbeille",group:"Outils et aide"};
