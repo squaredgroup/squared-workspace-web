@@ -13,12 +13,17 @@ const operations = {
   note: 'Ajouter une note', exchange: 'Préparer un échange',
   mission: 'Envisager une mission', state: 'Changer l’état'
 };
+const publicLabels = {
+  received: 'Demande reçue', reviewing: 'En cours d’étude',
+  preparing: 'Suite en préparation', completed: 'Traitement terminé'
+};
 const pace = {
   now: 'Dès maintenant, selon la personne', supported: 'Avec accompagnement',
   learn: 'À apprendre progressivement', unsure: 'À clarifier ensemble'
 };
 const options = Object.entries(states).map(([value, label]) => ({ value, label }));
 const calendar = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
+const publicationDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const shortDate = value => calendar.format(new Date(value));
 
 function disclosure(label, ...children) {
@@ -92,15 +97,81 @@ function actionsPane(detail, read, updated) {
       refresh.disabled = false;
     }
   });
-  return form;
+  return {
+    form,
+    sync(current) {
+      if (current.revision <= detail.revision) return;
+      if (current.state !== detail.state) stateField.value = current.state;
+      detail = current;
+    }
+  };
+}
+
+function publicFollowupPane(publish) {
+  const heading = h('h3', { text: 'Suivi visible par la personne', tabIndex: -1 });
+  const information = stack();
+  const feedback = h('div', { role: 'status' });
+  const pane = h('section', { class: 'sq-pane' }, heading, information, feedback);
+
+  function sync(detail) {
+    const followup = detail.publicFollowup;
+    if (!followup) {
+      information.replaceChildren(h('p', { text: 'Ce dossier a été reçu sans lien de suivi candidat.' }));
+      return;
+    }
+    const steps = h('ol', {}, ...followup.steps.map(({ step, publishedAt }) =>
+      h('li', { text: `${publicLabels[step]} · ${publicationDate.format(new Date(publishedAt))}` })));
+    information.replaceChildren(h('p', { text: 'La personne voit les étapes et leur date de validation. Les notes et actions internes sont privées.' }), steps);
+    if (!followup.available.length) return;
+
+    const step = select('', [
+      { value: '', label: 'Choisir une étape' },
+      ...followup.available.map(value => ({ value, label: publicLabels[value] }))
+    ]);
+    const confirm = button('Valider et publier l’étape', { kind: 'primary', type: 'submit' });
+    confirm.disabled = true;
+    step.addEventListener('change', () => { confirm.disabled = !step.value; });
+    const form = h('form', {}, field('Étape à publier', step), actions(confirm));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const selectedStep = step.value;
+      if (!selectedStep || confirm.disabled) return;
+      step.disabled = confirm.disabled = true;
+      feedback.replaceChildren();
+      try {
+        await publish(selectedStep);
+        feedback.replaceChildren(notice(`Étape publiée · ${publicLabels[selectedStep]}`));
+        heading.focus();
+      } catch (error) {
+        feedback.replaceChildren(notice(errorMessage(error), 'error'));
+      } finally {
+        step.disabled = false;
+        confirm.disabled = !step.value;
+      }
+    });
+    information.append(form);
+  }
+
+  return { pane, sync };
 }
 
 async function openCase(summary, changed, openPerson) {
   const read = () => call(rootPath + '/' + summary.id);
-  const detail = await read();
+  let detail = await read();
   const information = stack();
   const history = stack();
+  const followup = actionsPane(detail, read, update);
+  const publicFollowup = publicFollowupPane(async step => {
+    const updated = await call(rootPath + '/' + detail.id, {
+      method: 'POST', body: { action: 'publishStep', revision: detail.revision, step }
+    });
+    update(updated);
+  });
   function update(current) {
+    if (current.revision < detail.revision) return;
+    detail = current;
+    followup.sync(current);
+    publicFollowup.sync(current);
     information.replaceChildren(
       h('p', { text: current.reference + ' · ' + states[current.state] }),
       h('p', { text: current.email + ' (adresse déclarée)' }),
@@ -112,7 +183,6 @@ async function openCase(summary, changed, openPerson) {
     )) : [h('p', { text: 'Aucune action enregistrée.' })]));
     changed(current);
   }
-  const followup = actionsPane(detail, read, update);
   const ideas = detail.ideas.map(idea => card(idea.area, pace[idea.timing], stack(
     h('strong', { text: idea.idea }),
     h('p', { text: 'Réponses à l’origine de la piste · ' + idea.evidence.join(' · ') }),
@@ -128,7 +198,7 @@ async function openCase(summary, changed, openPerson) {
     title: detail.name, wide: true,
     content: stack(information,
       button('Ouvrir la fiche People', { onClick: () => { dialog.close(); void openPerson(detail.personId); } }),
-      followup, disclosure('Pistes pour l’échange', ...ideas),
+      publicFollowup.pane, followup.form, disclosure('Pistes pour l’échange', ...ideas),
       disclosure('Réponses transmises', ...answers), disclosure('Suivi interne', history))
   });
   update(detail);
