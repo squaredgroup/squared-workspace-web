@@ -282,7 +282,7 @@ async function approvalRequest(circuits, reload) {
                     await reload();
                 } }] });
 }
-async function approvalDecision(id, reload) {
+export async function approvalDecision(id, reload = () => Promise.resolve()) {
     const root = stack(), feedback = h('div');
     let data, operationID = uid(), note = textarea('', { rows: 3 });
     const refresh = async () => { data = await call('/v1/operations/approvals/' + id); draw(); };

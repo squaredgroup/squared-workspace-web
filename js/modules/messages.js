@@ -501,8 +501,6 @@ export async function renderMessages(subpage="messages") {
     if (replyingTo) replyHint.replaceChildren(h("span", { text: `En réponse à : ${messageBody(replyingTo).slice(0, 80)}` }), button("Annuler", { small: true, kind: "ghost", onClick: () => { replyingTo = null; replyHint.replaceChildren(); } }));
     draftNote = h("p", { class: "sq-message-draft" });
     const updateDraft = () => {
-      box.style.height = "44px";
-      box.style.height = `${Math.min(124, Math.max(44, box.scrollHeight))}px`;
       const stored=saveDraft(conversation.id,box.value);
       box.dataset.draftStored=String(stored);
       if(box.value&&!stored)volatileDrafts.add(key);else volatileDrafts.delete(key);

@@ -1,3 +1,4 @@
+import { hrPages } from './native/hr-navigation.js';
 import { NATIVE_PAGES, NATIVE_AREAS } from "./native/catalog.js";
 import { iconlyPath } from "./iconly.js";
 
@@ -41,6 +42,7 @@ export const SECTIONS = {
   objectives:{title:"Objectifs",group:"Pilotage",permissions:["manageObjectives"],subpages:enterprise(["Vision annuelle","Objectifs du groupe","Objectifs par pôle","Résultats clés","Revues","Historique"],"trend")},
   reports:{title:"Statistiques",group:"Pilotage",permissions:["viewReports"],subpages:enterprise(["Direction","Finance","Commercial","Projets","Rentabilité","Ressources humaines","Clients","Marketing","Sécurité","Personnalisés"],"chart")},
 
+  home:{title:"Accueil",group:"Général"},
   dashboard:{title:"Tableau de bord",group:"Général"}, today:{title:"Aujourd’hui",group:"Général"},
   projects:{title:"Projets",group:"Général",subpages:[p("Projets Workspace","workspace","Suivez les projets actifs, leurs responsables et leur progression.","folder"),p("Portefeuille","portfolio","Arbitrez valeur, budget, capacité et risques du portefeuille.","chart",["manageProjects"]),p("Publication","publication","Préparez les projets destinés au site Squared Group.","globe",["manageCMS"]),p("Archives","archives","Restaurez ou purgez les projets retirés du portefeuille.","archive",["manageProjects"])]},
   missions:{title:"Missions",group:"Général"}, tasks:{title:"Tâches",group:"Général"},
@@ -95,7 +97,24 @@ SECTIONS.documentation={title:"Documentation",group:"Outils et aide"};
 SECTIONS.shortcuts={title:"Raccourcis clavier",group:"Outils et aide"};
 for(const [key,id,title] of [['dashboard','dashboard','Tableau de bord'],['today','today','Aujourd’hui'],['businessUnits','poles','Pôles & entités'],['documents','files','Fichiers'],['webContent','studio','Contenus & CMS']])if(!SECTIONS[key].subpages?.some(p=>p.id===id))SECTIONS[key].subpages=[{id,title,permissions:[]},...(SECTIONS[key].subpages||[])];
 SECTIONS.documents.title="Fichiers";SECTIONS.mailbox.title="Mail";SECTIONS.webContent.title="Base de données";SECTIONS.training.title="Formation BUILD";ICONS.training="Share";
-export const NAV_AREAS = NATIVE_AREAS;
+const hrPermissions = [...new Set(hrPages.flatMap(page => page.permissions))];
+SECTIONS.team.permissions = [...new Set([...SECTIONS.team.permissions, ...hrPermissions])];
+SECTIONS.team.subpages = [...(SECTIONS.team.subpages || []).filter(page => !hrPages.some(hr => hr.id === page.id)).map(page =>
+  page.id === 'members' ? { ...page, permissions: ['manageTeam'] } : page), ...hrPages];
+SECTIONS.finance.subpages = [...(SECTIONS.finance.subpages || []),
+  p('Factures électroniques reçues', 'incoming-electronic-invoices', 'Importez et rapprochez les factures électroniques fournisseurs.', 'document', ['viewFinance', 'manageFinance']),
+  p('Raccordement Squared', 'electronic-invoicing', 'Suivez l’accès de qualification à l’annuaire PPF.', 'globe', ['manageFinance'])];
+SECTIONS.map.title = 'Carte générale';
+SECTIONS.today.subpages = [...SECTIONS.today.subpages, p("Notes personnelles", "personal-notes", null, "document")];
+ICONS.home = "Home";
+export const NAV_AREAS = [
+  {id:"home",title:"Accueil",icon:"Home",sections:["home"]},
+  ...NATIVE_AREAS.flatMap(area => [
+    {...area,sections:area.sections.filter(section=>section!=="map")},
+    ...(area.id==="dashboard"?[{id:"map",title:"Carte générale",icon:"map",sections:["map"]}]:[]),
+    ...(area.id==="planning"?[{id:"human-resources",title:"Ressources humaines",icon:"users",sections:["team"],entry:"human-resources"}]:[])
+  ])
+];
 
 export function navigationAreaForSection(sectionKey){
   return NAV_AREAS.find(area=>area.sections.includes(sectionKey)) || null;
@@ -138,6 +157,12 @@ export const SUBPAGE_DOMAIN_HINTS = {
   "contracts:legal":["legal-parties","contract-clauses","legal-obligations","amendments","intellectual-property","policies","controls","compliance-evidence","compliance-incidents"]
 };
 
+Object.assign(SUBPAGE_DOMAIN_HINTS, {
+  'team:employees': ['positions','employment-contracts'],
+  'team:employment-contracts': ['employment-contracts'],
+  'team:salaries': ['compensations'],
+  'team:leave': ['leave-requests']
+});
 export const SECTION_DESCRIPTIONS = {
   dashboard:"Vue exécutive de l’activité, des priorités et de la santé de Squared Workspace.", today:"Votre centre d’attention pour les actions, échéances et décisions du jour.", projects:"Arbitrez le portefeuille, suivez la production et retrouvez les projets publiés ou archivés.", missions:"Pilotez les missions actives, leurs responsables et leur exécution.", tasks:"Centralisez l’exécution quotidienne et les prochaines actions.", planning:"Passez de votre semaine personnelle aux agendas connectés et aux rendez-vous du site.", map:"Visualisez les activités et entités disposant de données géographiques.", businessUnits:"Structurez les pôles, entités juridiques, établissements et centres de coûts du groupe.", objectives:"Reliez la vision du groupe aux objectifs, métriques et revues.", reports:"Accédez aux lectures décisionnelles de chaque fonction et aux données de pilotage.", finance:"Suivez le cycle financier complet, du devis à la comptabilité et aux flux inter-pôles.", timeExpenses:"Rapprochez le temps, les dépenses, la capacité disponible et la rentabilité réelle.", commercial:"Pilotez la relation commerciale depuis le prospect jusqu’aux prévisions de signature.", suppliers:"Centralisez vos partenaires, commandes, factures et risques fournisseurs.", validations:"Traitez les décisions ouvertes puis retrouvez leur historique complet.", governance:"Structurez conformité, contrôles, politiques, obligations et incidents.", clients:"Réunissez organisations, contacts et accès numériques dans une vue relationnelle.", people:"Explorez les profils, compétences, évaluations et parcours de développement.", team:"Gérez les membres et les processus RH depuis deux espaces séparés.", contracts:"Passez du suivi contractuel opérationnel au centre juridique du groupe.", support:"Orientez chaque demande vers le bon circuit de support.", marketing:"Organisez marques, campagnes, audiences et contenus.", mailbox:"Consultez, classez et envoyez les échanges externes.", messages:"Échangez dans les conversations internes synchronisées en temps réel.", activity:"Consultez l’activité courante et les traces d’audit.", securityOperations:"Supervisez les appareils, sessions, serveurs et actifs informatiques.", automations:"Concevez les scénarios et surveillez leur exécution.", profile:"Gérez votre identité, vos coordonnées et la sécurité de votre compte.", settings:"Réglez l’expérience Workspace et vos préférences.", training:"Accédez au parcours Squared BUILD lié à votre compte.", siteNewsletter:"Pilotez les abonnés et campagnes de newsletter.", siteServices:"Administrez les services du site Squared Group.", siteProducts:"Administrez les produits du site Squared Group.", siteReferences:"Administrez les références et éléments de marque du site.", siteReleases:"Administrez la vie des produits publiée sur le site.", sitePublications:"Pilotez les contenus éditoriaux synchronisés avec Wix.", siteHelp:"Pilotez le Help Center depuis Workspace : connaissance, communauté, support et santé éditoriale.", siteMedia:"Administrez les médias exposés sur le site.", siteTraining:"Administrez les collections Wix de la formation BUILD.", siteInbox:"Consultez les demandes remontées depuis le site.", siteSystem:"Surveillez les intégrations Wix et les connexions de service."
 };

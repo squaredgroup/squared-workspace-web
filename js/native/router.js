@@ -11,11 +11,26 @@ async function combined(section,subpage,renderExtra,{label='Parcours métier',in
  const root=h('div',{class:'sq-pane'}),mode=select(initial,[{value:'records',label:'Fiches de la rubrique'},{value:'workflows',label}]),pane=h('div');const show=async()=>{pane.replaceChildren(h('p',{text:'Chargement de la vue…'}));try{if(mode.value==='records'){const{renderDataSection}=await import('../modules/data.js');pane.replaceChildren(await renderDataSection(section,subpage));}else pane.replaceChildren(await renderExtra());}catch(e){pane.replaceChildren(emptyState('Vue indisponible',errorMessage(e)));}};mode.addEventListener('change',()=>void show());root.append(field('Vue',mode),pane);await show();return root;
 }
 export async function renderNativePage(section,subpage=''){
+ if(section==='home'||(section==='today'&&subpage==='personal-notes')){
+  const {renderHome,renderPersonalNotes}=await import('./home.js');return section==='home'?renderHome():renderPersonalNotes();
+ }
+ if(section==='map'){const {renderWorldMap}=await import('./world-map.js');return renderWorldMap();}
+ if(section==='finance'&&['incoming-electronic-invoices','electronic-invoicing'].includes(subpage)){
+  const finance=await import('./electronic-invoices.js');return subpage==='incoming-electronic-invoices'?finance.renderIncomingInvoices():finance.renderQualification();
+ }
+ if(section==='team'){
+  const overview=SECTIONS.team.subpages.find(page=>page.id==='human-resources');
+  if(!subpage&&!canAccessSubpage(overview,state.user)){
+   const {renderTeam}=await import('../modules/team.js');return renderTeam('members');
+  }
+  const {renderHumanResources}=await import('./human-resources.js');const page=await renderHumanResources(subpage||'human-resources');if(page)return page;
+ }
  if(subpage.startsWith('site-wix-')){const{renderSiteIntegration}=await import('./site-integration.js');return renderSiteIntegration(subpage.slice(9));}
  if(section==='documentation')return directory();
  if(section==='shortcuts')return h('div',{class:'sq-pane'},pageHeader({eyebrow:'Outils et aide',title:'Raccourcis clavier'}),...[[['⌘ K','Ctrl K'],'Rechercher dans Workspace'],[['Échap'],'Fermer le menu ou la fenêtre active'],[['Tab','Maj Tab'],'Parcourir les commandes'],[['↑','↓'],'Choisir une option dans les menus'],[['Entrée'],'Activer la commande sélectionnée']].map(([keys,label])=>h('div',{class:'sq-shortcut-row'},h('span',{text:label}),h('span',{},...keys.map(text=>h('kbd',{text}))))));
  if(section==='trash'||subpage==='archives'&&!['siteSystem','messages','mailbox'].includes(section)){const{renderTrash}=await import('./trash.js');return renderTrash({archives:section!=='trash',entityKind:section==='projects'?'project':undefined});}
  if(state.route.item)return null;
+ if(section==='validations'){const {renderValidations}=await import('./validations.js');return renderValidations(subpage);}
  if(section==='activity'&&(subpage==='operations'||subpage.startsWith('op-'))){const {renderOperations}=await import('./operations.js');return renderOperations(subpage);}
  if(section==='reports'){const {renderStatistics}=await import('./insights.js');return renderStatistics(subpage);}
  if(section==='documents'&&subpage==='imports'){const {importCenter}=await import('./evolution.js');return importCenter();}

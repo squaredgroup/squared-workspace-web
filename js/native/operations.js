@@ -1,12 +1,13 @@
+import { normalize, dayKey } from '../focus-model.js';
 import { state, setRoute, h, button, field, input, select, textarea, card, emptyState, toast, modal, hasAny, scope, statusDot, confirmDialog, call, rows, choices, stack, actions, notice, toggle, bind, uid, block, blankDoc, listStudio, lifecycle, errorBox, PrivatePreferences } from './operation-kit.js';
 import { OPERATION_PAGES } from './operation-catalog.js';
-import { dataTable, displayValue, downloadBlob } from './components.js';
+import { dataTable, displayValue, downloadBlob, labelFor } from './components.js';
 import { pageHeader, formatDate } from '../ui.js';
 import { SECTIONS, canAccessSection, canAccessSubpage } from '../config.js';
 import { listSpecialized, uploadFile } from '../api.js';
 import { subscribe } from '../store.js';
 import { studioLibrary, editStudio, historyPanel } from './studio.js';
-import { collaboration, attendance, approvals, feedback } from './operation-workflows.js';
+import { collaboration, attendance, approvals, approvalDecision, feedback } from './operation-workflows.js';
 import { fileBlob, openMedia } from './media.js';
 import { renderWorkflowGroup } from './workflows.js';
 import { LocalVault, encodeBytes, decodeBytes } from './offline-vault.js';
@@ -213,49 +214,145 @@ async function review() {
     root.append(notice('La revue reste liée à la version du livrable. Un lien client est créé explicitement depuis son espace de partage.'), field('Projet', project), body);
     return root;
 }
+function vigilance(caseItem, today) {
+    const fields = caseItem.fields || {};
+    if (!(Number(fields.contractAmount) >= 5000)) return null;
+    const issued = new Date(String(fields.attestationDate || '') + 'T12:00:00Z');
+    if (!fields.verificationDate || Number.isNaN(+issued)) return { detail: 'Vigilance à vérifier', dueAt: '' };
+    const month = new Date(Date.UTC(issued.getUTCFullYear(), issued.getUTCMonth() + 6, 1));
+    const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+    month.setUTCDate(Math.min(last, issued.getUTCDate()));
+    const deadline = month.toISOString().slice(0, 10);
+    if (fields.endsAt && fields.endsAt < deadline) return null;
+    const horizon = new Date(today + 'T12:00:00Z');
+    horizon.setUTCDate(horizon.getUTCDate() + 30);
+    if (deadline > horizon.toISOString().slice(0, 10)) return null;
+    return { detail: deadline <= today ? 'Vigilance à renouveler' : 'Renouvellement à prévoir', dueAt: deadline };
+}
+
 async function inbox() {
-    const prefs = new PrivatePreferences('operations.inbox.v1'), saved = await prefs.load({}), root = stack(), body = stack(), feedbackNode = stack(), filter = select('open', [{ value: 'open', label: 'À examiner' }, { value: 'done', label: 'Examinés dans cette boîte' }, { value: 'all', label: 'Tout' }]), owner = state.user.id;
-    let items = [], approvalCursor = null;
+    const prefs = new PrivatePreferences('operations.inbox.v1'), saved = await prefs.load({}), root = stack(), body = stack(), feedbackNode = stack();
+    const filter = select('open', [{ value: 'open', label: 'À examiner' }, { value: 'done', label: 'Examinés' }, { value: 'all', label: 'Tous' }]);
+    const search = input('', { type: 'search', placeholder: 'Rechercher une action ou un échange…', 'aria-label': 'Rechercher une action' });
+    const owner = state.user.id, actor = scope();
+    const refresh = button('Actualiser les sources', { iconName: 'sync' });
+    let items = [], approvalCursor = null, loading = false;
     const signature = item => item.title + '|' + item.detail + '|' + (item.dueAt || '');
+    const archived = new Set((state.workspace?.intelligence?.archivedEntityIDs || []).map(id => id.toLowerCase()));
+    const active = row => row.id && !archived.has(row.id.toLowerCase());
+    const set = () => load(false);
+    const readCollaborations = async () => {
+        const { items = [] } = await call('/v1/people/collaboration-cases');
+        return items.filter(row => row.state !== 'archived').slice(0, 1).map(row => ({
+            id: 'collaboration:' + row.id.toUpperCase(), title: row.name, family: 'Collaboration', detail: row.reference, dueAt: '',
+            open: async () => (await import('../modules/collaboration.js')).openCase(row)
+        }));
+    };
+    const readWix = async () => {
+        const { jobs = [] } = await call('/v1/site-integration/automations');
+        return jobs.filter(row => ['failed', 'uncertain'].includes(row.state)).map(row => ({
+            id: 'site-mail:' + row.id, title: row.state === 'failed' ? 'E-mail du site en échec' : 'Livraison d’e-mail à vérifier',
+            family: 'Wix', detail: row.recipient, dueAt: row.due_at,
+            open: async () => (await import('./site-integration.js')).openMailFailure(row, set)
+        }));
+    };
+    const readVigilance = async today => {
+        const path = '/v1/workflows/dossiers/suppliers';
+        const [catalog, data] = await Promise.all([call(path + '/catalog'), call(path + '?kind=independent-assignment&state=active')]);
+        const definition = catalog.definitions.find(item => item.kind === 'independent-assignment');
+        return (data.items || []).flatMap(row => {
+            const due = vigilance(row, today);
+            return definition && due ? [{ id: 'supplier-vigilance:' + row.id, title: row.title, family: 'Prestataires', ...due,
+                open: async () => (await import('./dossiers.js')).openDossier('suppliers', row, definition, catalog.canWrite, set) }] : [];
+        });
+    };
+    const readInvoices = async today => {
+        const list = await call('/v1/domain-data/invoices');
+        return (list.items || []).filter(r => ['issued', 'sent', 'overdue', 'partiallyPaid'].includes(r.status)
+            && r.data?.dueAt && (r.data.dueAt.slice(0, 10) < today || r.status === 'overdue')).map(row => ({
+            id: 'invoice:' + row.id.toUpperCase(), title: row.title, family: 'Factures à relancer', detail: labelFor(row.status),
+            dueAt: row.data.dueAt, open: async () => (await import('./finance.js')).openFinancialDetail('invoices', row)
+        }));
+    };
+    async function readApprovals(more) {
+        const data = await call('/v1/operations/approvals' + (more && approvalCursor ? '?cursor=' + encodeURIComponent(approvalCursor) : ''));
+        if (actor !== scope()) return [];
+        approvalCursor = data.nextCursor;
+        return (data.items || []).filter(request => request.state === 'pending'
+            && request.steps?.[request.currentStep]?.reviewerIDs?.some(id => id.toLowerCase() === owner.toLowerCase())).map(request => ({
+            id: 'approval:' + request.id, title: request.title, family: 'Approbations',
+            detail: 'Étape ' + (request.currentStep + 1) + ' · version ' + request.version, dueAt: '',
+            open: () => approvalDecision(request.id, set)
+        }));
+    }
     const load = async (more = false) => {
-        if (!more)
-            items = [...rows('tasks').filter(t => !closed(t.status) && (t.assigneeID === owner || hasAny('manageTasks'))).map(t => ({ id: 'task:' + t.id.toUpperCase(), title: t.title, family: 'Tâches', detail: statusLabel(t.status) + ' · ' + (t.mission || ''), dueAt: t.dueAt || '', open: () => setRoute('tasks', '', t.id) })), ...(hasAny('decideValidations') ? rows('validations').filter(t => ['pending', 'review', 'validation'].includes(t.status)).map(t => ({ id: 'validation:' + t.id.toUpperCase(), title: t.title, family: 'Validations', detail: (t.project || '') + ' · ' + statusLabel(t.status), dueAt: t.dueAt || '', open: () => setRoute('validations', '', t.id) })) : []), ...rows('conversations').filter(t => Number(t.unread) > 0).map(t => ({ id: 'conversation:' + t.id.toUpperCase(), title: t.name, family: 'Messages', detail: t.unread + ' non-lu(s)', dueAt: '', open: () => setRoute('messages', '', t.id) }))];
+        if (loading || actor !== scope()) return;
+        loading = refresh.disabled = true;
         try {
-            const data = await call('/v1/operations/approvals' + (more && approvalCursor ? '?cursor=' + encodeURIComponent(approvalCursor) : ''));
-            for (const request of data.items || []) {
-                if (request.state !== 'pending' || !request.steps?.[request.currentStep]?.reviewerIDs?.includes(owner))
-                    continue;
-                const row = { id: 'approval:' + request.id, title: request.title, family: 'Approbations', detail: 'Étape ' + (request.currentStep + 1) + ' · version ' + request.version, dueAt: '', open: () => setRoute('activity', 'op-approvals') };
-                if (!items.some(v => v.id === row.id))
-                    items.push(row);
+            if (more) {
+                items = [...new Map([...items, ...await readApprovals(true)].map(item => [item.id, item])).values()];
+                return;
             }
-            approvalCursor = data.nextCursor;
-            feedbackNode.replaceChildren();
-        }
-        catch (error) {
-            feedbackNode.replaceChildren(errorBox(error));
-        }
-        draw();
+            const today = dayKey(new Date(), state.settings?.timezone || 'Europe/Paris');
+            approvalCursor = null;
+            const own = (row) => row.assigneeID === owner || row.assigneeId === owner;
+            items = [
+                ...rows('tasks').filter(t => active(t) && !closed(t.status) && (own(t) || hasAny('manageTasks'))).map(t => ({
+                    id: 'task:' + t.id.toUpperCase(), title: t.title, family: 'Tâches',
+                    detail: statusLabel(t.status) + ' · ' + (t.mission || ''), dueAt: t.dueAt || '', open: () => setRoute('tasks', '', t.id)
+                })),
+                ...(hasAny('decideValidations') ? rows('validations').filter(t => active(t) && ['pending', 'review', 'validation'].includes(t.status)).map(t => ({
+                    id: 'validation:' + t.id.toUpperCase(), title: t.title, family: 'Validations',
+                    detail: (t.project || '') + ' · ' + statusLabel(t.status), dueAt: t.dueAt || '', open: () => setRoute('validations', '', t.id)
+                })) : []),
+                ...rows('conversations').filter(t => active(t) && Number(t.unread) > 0).map(t => ({
+                    id: 'conversation:' + t.id.toUpperCase(), title: t.name, family: 'Messages',
+                    detail: t.unread + ' non-lu(s)', dueAt: '', open: () => setRoute('messages', '', t.id)
+                }))
+            ];
+            const jobs = [['Approbations', readApprovals(false)]];
+            if (hasAny('manageSuppliers')) jobs.push(['Prestataires', readVigilance(today)]);
+            if (hasAny('manageFinance', 'viewFinance')) jobs.push(['Factures', readInvoices(today)]);
+            if (hasAny('reviewPeople')) jobs.push(['Collaboration', readCollaborations()]);
+            if (hasAny('manageAutomations') && hasAny('sendMail')) jobs.push(['E-mails Wix', readWix()]);
+            const results = await Promise.allSettled(jobs.map(([, result]) => result));
+            if (actor !== scope()) return;
+            const errors = [];
+            for (const [index, result] of results.entries()) {
+                if (result.status === 'fulfilled') items.push(...result.value);
+                else errors.push(notice(jobs[index][0] + ' · ' + errorMessage(result.reason), 'warning'));
+            }
+            feedbackNode.replaceChildren(...errors);
+        } catch (error) { feedbackNode.replaceChildren(errorBox(error)); }
+        finally { loading = refresh.disabled = false; if (actor === scope()) draw(); }
     };
     const draw = () => {
         const reviewed = row => saved[row.id] === signature(row);
-        body.replaceChildren(dataTable({ rows: items.filter(v => filter.value === 'all' || (filter.value === 'done' ? reviewed(v) : !reviewed(v))), name: 'unified-inbox', columns: [{ id: 'title', label: 'À examiner' }, { id: 'family', label: 'Source' }, { id: 'detail', label: 'Contexte' }], onOpen: v => v.open(), actions: v => [{ label: reviewed(v) ? 'Remettre à examiner' : 'Marquer examiné dans cette boîte', icon: 'check', run: async () => {
-                        const next = { ...saved };
-                        if (reviewed(v))
-                            delete next[v.id];
-                        else
-                            next[v.id] = signature(v);
-                        await prefs.save(next);
-                        for (const key of Object.keys(saved))
-                            delete saved[key];
-                        Object.assign(saved, next);
-                        draw();
-                    } }] }));
-        if (approvalCursor)
-            body.append(button('Charger d’autres approbations', { iconName: 'add', onClick: () => load(true) }));
+        const q = normalize(search.value);
+        const filtered = items.filter(v => (filter.value === 'all' || (filter.value === 'done' ? reviewed(v) : !reviewed(v)))
+            && (!q || normalize([v.title, v.family, v.detail].join(' ')).includes(q)))
+            .sort((a,b) => (a.dueAt || '9999').localeCompare(b.dueAt || '9999'));
+        body.replaceChildren(dataTable({ rows: filtered, name: 'unified-inbox', columns: [
+            { id: 'title', label: 'À examiner' }, { id: 'family', label: 'Source' }, { id: 'detail', label: 'Contexte' },
+            { id: 'dueAt', label: 'Échéance', value: row => row.dueAt ? formatDate(row.dueAt) : '—' }
+        ], onOpen: async v => {
+            try { await v.open(); } catch (error) { toast(errorMessage(error), 'error'); }
+        }, actions: v => [{ label: reviewed(v) ? 'Remettre à examiner' : 'Marquer examiné dans cette boîte', icon: 'check', run: async () => {
+            const next = { ...saved };
+            if (reviewed(v)) delete next[v.id]; else next[v.id] = signature(v);
+            await prefs.save(next);
+            for (const key of Object.keys(saved)) delete saved[key];
+            Object.assign(saved, next);
+            draw();
+        } }] }));
+        if (approvalCursor) body.append(button('Charger d’autres approbations', { iconName: 'add', onClick: () => load(true) }));
     };
+    refresh.addEventListener('click', set);
     filter.addEventListener('change', draw);
-    root.append(notice('Le classement personnel de cette boîte ne clôture aucune tâche et ne valide aucune décision. Une fiche modifiée revient à examiner.'), actions(field('Afficher', filter), button('Actualiser', { iconName: 'sync', onClick: () => load(false) }), hasAny('viewMail') ? button('Ouvrir les e-mails', { iconName: 'mail', onClick: () => setRoute('mailbox') }) : null), feedbackNode, body);
+    search.addEventListener('input', draw);
+    root.append(actions(field('Afficher', filter), search, refresh,
+        hasAny('viewMail') ? button('Ouvrir les e-mails', { iconName: 'mail', onClick: () => setRoute('mailbox') }) : null),
+        feedbackNode, body, notice('Le classement examiné vous est personnel. La boîte présente les sources chargées dans votre périmètre.'));
     await load();
     return root;
 }

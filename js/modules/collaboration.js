@@ -1,3 +1,5 @@
+import { collaborationPreparation, previewCollaboration } from '../native/collaboration-dossier.js';
+import { openRecord } from '../focus-records.js';
 import { pageHeader, row } from '../ui.js';
 import {
   actions, button, call, card, emptyState, errorMessage, field, h, hasAny, input, lifecycle,
@@ -11,7 +13,8 @@ const states = {
 };
 const operations = {
   note: 'Ajouter une note', exchange: 'Préparer un échange',
-  mission: 'Envisager une mission', state: 'Changer l’état'
+  mission: 'Envisager une mission', state: 'Changer l’état', appointment: 'Rendez-vous', interviewNote: 'Note d’entretien',
+  correctAnswers: 'Correction interne'
 };
 const publicLabels = {
   received: 'Demande reçue', reviewing: 'En cours d’étude',
@@ -155,11 +158,12 @@ function publicFollowupPane(publish) {
   return { pane, sync };
 }
 
-async function openCase(summary, changed, openPerson) {
+export async function openCase(summary, changed = () => {}, openPerson = id => setRoute('people','personnes',id)) {
   const read = () => call(rootPath + '/' + summary.id);
   let detail = await read();
   const information = stack();
   const history = stack();
+  const responses = stack();
   const followup = actionsPane(detail, read, update);
   const publicFollowup = publicFollowupPane(async step => {
     const updated = await call(rootPath + '/' + detail.id, {
@@ -179,9 +183,85 @@ async function openCase(summary, changed, openPerson) {
     );
     history.replaceChildren(...(current.entries.length ? current.entries.map(entry => stack(
       h('strong', { text: (operations[entry.kind] || 'Suivi') + ' · ' + shortDate(entry.createdAt) }),
-      h('p', { text: entry.kind === 'state' ? states[entry.body] : entry.body })
+      h('p', { text: entry.kind === 'state' ? states[entry.body] : entry.body }),
+      entry.eventId ? button('Ouvrir le rendez-vous', { iconName:'calendar', onClick:()=>{ dialog.close(); openRecord('events',entry.eventId); } }) : null
     )) : [h('p', { text: 'Aucune action enregistrée.' })]));
+    responses.replaceChildren(...answersAsDisplayed(current).map(item => stack(
+      h('small', { text: item.section }), h('strong', { text: item.question }), h('p', { text: item.answer })
+    )));
     changed(current);
+  }
+  function answersAsDisplayed(row) {
+    const corrections = new Map((row.answerCorrections || []).map(item => [item.index, item.answer]));
+    return row.answers.map((item, index) => ({...item, answer: corrections.get(index) ?? item.answer}));
+  }
+  function correct() {
+    const revision = detail.revision;
+    const displayed = answersAsDisplayed(detail);
+    const fields = displayed.map(item => textarea(item.answer, { rows: 2, maxLength: 3000 }));
+    let busy = false;
+    const feedback = h('div', { role: 'status' });
+    modal({ title: 'Corriger les réponses internes', wide: true, beforeClose: () => !busy,
+      content: stack(h('p', { text: 'Le questionnaire transmis d’origine reste disponible pour le suivi du candidat.' }),
+        ...fields.map((control, index) => field(displayed[index].question, control)), feedback),
+      actions: [{ label: 'Enregistrer les corrections', kind: 'primary', icon: 'check', onClick: async close => {
+        if (busy) return;
+        const corrections = fields.flatMap((control,index) => control.value === displayed[index].answer ? [] : [{index,answer:control.value}]);
+        if (!corrections.length) return close();
+        if (corrections.length > 128) { feedback.textContent = 'Enregistrez au maximum 128 corrections à la fois.'; return; }
+        busy = true;
+        try { update(await call(rootPath + '/' + detail.id, { method: 'POST', body: { action:'correctAnswers', revision, corrections } })); busy=false; close(); }
+        catch (error) { feedback.textContent = errorMessage(error); }
+        finally { busy = false; }
+      } }] });
+  }
+  function interview() {
+    const note = textarea('', { rows: 4, maxLength: 3000, required: true });
+    const issue = h('p', { role: 'status' }), operationId = crypto.randomUUID(), revision = detail.revision;
+    let busy = false;
+    modal({ title: 'Note d’entretien', content: stack(field('Note interne', note), issue), beforeClose: () => !busy,
+      actions: [{ label:'Enregistrer la note', kind:'primary', icon:'check', onClick:async close=>{
+        if (busy || !note.value.trim()) return;
+        busy = true;
+        try { update(await call(rootPath + '/' + detail.id,{method:'POST',body:{ action:'interviewNote',operationId,revision,text:note.value.trim() }}));busy=false;close(); }
+        catch(error){ issue.textContent=errorMessage(error); }
+        finally{ busy=false; }
+      } }] });
+  }
+  function schedule() {
+    const start = input('', { type:'datetime-local', required:true });
+    const duration = input('30', { type:'number', min:15, max:120, step:1, required:true });
+    const feedback = h('p', { role:'status' });
+    const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    let eventId = crypto.randomUUID();
+    let busy = false;
+    for (const control of [start,duration]) control.addEventListener('change',()=> { eventId = crypto.randomUUID(); });
+    modal({ title:'Planifier l’entretien', beforeClose:()=>!busy,
+      content:stack(field('Date et heure · ' + timeZone,start),field('Durée en minutes',duration),
+        h('p',{text:'Un créneau « Entretien de collaboration » est ajouté au calendrier. Le lien avec le candidat est visible dans son dossier.'}),feedback),
+      actions:[{ label:'Ajouter au calendrier', kind:'primary', icon:'calendar', onClick:async close=>{
+        if(busy||!start.reportValidity()||!duration.reportValidity()) return;
+        const startsAt=new Date(start.value);
+        if(!Number.isFinite(startsAt.valueOf())||startsAt.valueOf()<=Date.now()){
+          feedback.textContent='Choisissez une date et une heure à venir.';
+          return;
+        }
+        busy=true;
+        start.disabled=true;
+        duration.disabled=true;
+        try {
+          update(await call(rootPath+'/'+detail.id,{method:'POST',body:{action:'scheduleAppointment',
+            revision:detail.revision,eventId,startsAt:startsAt.toISOString(),durationMinutes:duration.valueAsNumber,timeZone}}));
+          busy=false;
+          close();
+        } catch(error) {
+          feedback.textContent=errorMessage(error);
+        } finally {
+          busy=false;
+          start.disabled=false;
+          duration.disabled=false;
+        }
+      }}] });
   }
   const ideas = detail.ideas.map(idea => card(idea.area, pace[idea.timing], stack(
     h('strong', { text: idea.idea }),
@@ -189,17 +269,17 @@ async function openCase(summary, changed, openPerson) {
     h('p', { text: 'Appui indiqué · ' + idea.support }),
     h('p', { text: idea.prompt })
   )));
-  const answers = detail.answers.map(item => stack(
-    h('small', { text: item.section }),
-    h('strong', { text: item.question }),
-    h('p', { text: item.answer })
-  ));
   const dialog = modal({
     title: detail.name, wide: true,
     content: stack(information,
       button('Ouvrir la fiche People', { onClick: () => { dialog.close(); void openPerson(detail.personId); } }),
-      publicFollowup.pane, followup.form, disclosure('Pistes pour l’échange', ...ideas),
-      disclosure('Réponses transmises', ...answers), disclosure('Suivi interne', history))
+      actions(button('Aperçu A4', { iconName:'document', onClick:()=>previewCollaboration(detail, answersAsDisplayed(detail)) }),
+        button('Corriger les réponses', { iconName:'edit', onClick:correct }),
+        button('Note d’entretien', { iconName:'document', onClick:interview }),
+        hasAny('manageTasks') ? button('Planifier l’entretien', { iconName:'calendar', onClick:schedule }) : null),
+      publicFollowup.pane, followup.form,
+      hasAny('manageSuppliers') ? collaborationPreparation(detail) : null,
+      disclosure('Pistes pour l’échange', ...ideas), disclosure('Réponses transmises', responses), disclosure('Suivi interne', history))
   });
   update(detail);
 }

@@ -1,3 +1,4 @@
+import { galet } from '../native/galet.js';
 import { h, button, field, input, icon, toast, errorMessage } from "../ui.js";
 import { passwordLogin, passkeyOptions, verifyPasskey, activateAccount, requestPasswordReset, confirmPasswordReset, confirmEmailVerification, probeConnection } from "../api.js";
 import { getPasskey, webauthnSupported } from "../webauthn.js";
@@ -82,31 +83,23 @@ function busyForm(form, status, submitAction) {
 function back(panel, onAuthenticated) {
   return h("div", { class: "auth-secondary" }, link("Retour à la connexion", () => { clearAuthContext(); showLogin(panel, onAuthenticated); }));
 }
-export function renderAuth(onAuthenticated, { message = "", restoring = false } = {}) {
+export function renderAuth(onAuthenticated, { message = "", restoring = false, retry = null } = {}) {
   const app = document.querySelector("#app");
   const stage = h("div", { class: "auth-stage" });
   const panel = h("section", { class: "auth-panel" },
     h("div", { class: "auth-panel-top" },
       h("div", { class: "auth-mobile-brand" }, h("img", { src: "/assets/squaredgroup-logo.png", alt: "" }), h("div", {}, h("strong", { text: "Squared Workspace" }), h("span", { text: "Votre espace de travail" }))),
       h("div", { class: "auth-panel-tools" }, h("div", { class: "auth-private" }, icon("lock", 14), h("span", { text: "Accès privé" })), themeControl())),
-    h("img", { class: "sq-workspace-sticker sq-login-sticker", src: "/assets/workspace-sticker.png", alt: "", width: 128, height: 128 }),
+    galet(128, { decorative: true }),
     stage,
     h("div", { class: "auth-panel-foot" }, h("span", { text: "Squared Group" }), h("span", { text: "Environnement sécurisé" })));
-  const showGrid = !authContext.action || authContext.action === "activation";
-  const visual = h("section", { class: "auth-visual" }, showGrid ? h("div", { class: "auth-grid" }) : null,
-    h("div", { class: "auth-orb auth-orb-one" }), h("div", { class: "auth-orb auth-orb-two" }),
-    h("div", { class: "auth-brand" }, h("img", { class: "auth-mark", src: "/assets/squaredgroup-logo.png", alt: "" }), h("div", {}, h("strong", { text: "Squared Workspace" }), h("span", { text: "Votre espace de travail" }))),
-    h("div", { class: "auth-visual-copy" }, h("img", { class: "sq-workspace-sticker sq-auth-sticker", src: "/assets/workspace-sticker.png", alt: "", width: 180, height: 180 }),
-      h("div", { class: "auth-visual-status" }, h("span", { class: "auth-live-dot" }), "Espace opérationnel"),
-      h("div", { class: "auth-kicker", text: "Le centre de commandement Squared" }),
-      h("h1", {}, "Pilotez tout.", h("br"), h("span", { text: "Restez alignés." })),
-      h("p", { text: "Projets, décisions, finances et communication réunis dans un environnement conçu pour faire avancer le groupe." }),
-      h("div", { class: "auth-capabilities" },
-        h("div", {}, icon("grid", 17), h("span", {}, h("strong", { text: "Vue unifiée" }), h("small", { text: "Toute l’activité au même endroit" }))),
-        h("div", {}, icon("shield", 17), h("span", {}, h("strong", { text: "Accès maîtrisé" }), h("small", { text: "Permissions et sessions protégées" }))),
-        h("div", {}, icon("sync", 17), h("span", {}, h("strong", { text: "Un espace partagé" }), h("small", { text: "Un espace commun, sur chaque appareil" })))))
-  );
-  app.replaceChildren(h("main", { id:"workspace-main", class: "auth-screen", tabindex:"-1" }, visual, panel));
+  app.replaceChildren(h("main", { id:"workspace-main", class: "auth-screen squad-auth", tabindex:"-1" }, panel));
+  if (retry && !authContext.action) {
+    stage.append(h("div",{class:"stack squad-session-recovery",role:"status"},h("h1",{text:"Connexion indisponible"}),
+      h("p",{text:message}),button("Réessayer",{kind:"primary",iconName:"sync",onClick:retry}),
+      button("Utiliser un autre compte",{onClick:()=>showLogin(stage,onAuthenticated)})));
+    return;
+  }
   if (authContext.action === "activation") showActivation(stage, onAuthenticated);
   else if (authContext.action === "reset") showResetConfirm(stage, onAuthenticated);
   else if (authContext.action === "verify") showEmailVerification(stage, onAuthenticated);

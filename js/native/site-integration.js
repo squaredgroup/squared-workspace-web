@@ -1,3 +1,4 @@
+import { commercialJourney, openSpecializedRecord } from "./record-links.js";
 import { h,button,field,input,select,textarea,card,emptyState,modal,call,stack,actions,notice,toggle,confirmDialog,uid,clone,choices,rows,state,setRoute } from './operation-kit.js';
 import { openMailComposer } from '../modules/mail-composer.js';
 const base='/v1/site-integration';
@@ -12,7 +13,7 @@ function editable(title,body,render,save,{danger=false}={}){
   if(busy)return;if(![...content.querySelectorAll('input,select,textarea')].every(e=>e.checkValidity())){content.querySelector(':invalid')?.reportValidity();return;}
   if(danger&&!await confirmDialog({title:'Confirmer l’action Wix',message:'Cette opération peut modifier le site, supprimer définitivement des données ou déclencher les automatisations Wix associées. Vérifiez l’action sélectionnée et son contenu.',danger:true}))return;
   busy=true;feedback.replaceChildren(notice('Enregistrement…'));
-  try{await save(body);dialog.close();}catch(e){feedback.replaceChildren(notice(e.message,'error'));}finally{busy=false;}
+  try{await save(body);busy=false;dialog.close();}catch(e){feedback.replaceChildren(notice(e.message,'error'));}finally{busy=false;}
  }})]});return dialog;
 }
 function controls(root,d,specs){
@@ -30,6 +31,22 @@ function answerControls(root,fields,values){
   else if(['STRING','NUMBER'].includes(f.inputType))controls(root,values,[[f.label,f.key,f.inputType==='NUMBER'?'number':f.kind==='CONTACTS_EMAIL'?'email':f.kind==='TEXT_AREA'?'long':'text']]);
   else root.append(notice(f.label+' : ce type avancé se modifie dans Wix. Sa valeur sera conservée.'));
  }
+}
+export function openMailFailure(job, onSaved = async () => {}) {
+ const feedback=h('div',{role:'status'}), checked=input('',{type:'checkbox'}), canWrite=(state.user.permissions||[]).includes('sendMail')&&(state.user.permissions||[]).includes('manageAutomations');
+ let busy=false;
+ const body=stack(h('strong',{text:job.recipient}),h('p',{text:job.due_at||''}),
+  job.error?notice(job.error,'warning'):null,
+  canWrite?field('J’ai vérifié que cet e-mail n’a pas déjà été livré',checked):null,feedback);
+ return modal({title:job.state==='uncertain'?'Livraison d’e-mail à vérifier':'E-mail du site en échec',content:body,beforeClose:()=>!busy,
+  actions:canWrite?[{label:'Programmer la relance',kind:'primary',icon:'sync',onClick:async close=>{
+   if(busy)return;
+   if(!checked.checked){feedback.replaceChildren(notice('Vérifiez la livraison chez le prestataire avant la relance.','warning'));return;}
+   busy=true;
+   try{await call(base+'/mail-jobs/'+encodeURIComponent(job.id)+'/retry',{method:'POST',body:{confirmed:true,deliveryChecked:true}});busy=false;close();await onSaved();}
+   catch(error){feedback.replaceChildren(notice(error.message,'error'));}
+   finally{busy=false;}
+  }}]:[]});
 }
 export async function renderSiteIntegration(initial='requests'){
  let meta=await call(base),section=initial,offset=0,next=null,filters={},records=[];
@@ -56,10 +73,30 @@ export async function renderSiteIntegration(initial='requests'){
    pane.append(h('h3',{text:'Corrections internes'}));
    for(const[k,v]of Object.entries(source))if(typeof v==='string'){const i=input(d.internalValues[k]??v);i.addEventListener('input',()=>d.internalValues[k]=i.value);pane.append(field(r.labels[k]||k,i));}
    if(permissions().manageForms)pane.append(actions(button('Modifier la soumission Wix',{onClick:()=>submissionEditor(meta.forms.find(f=>f.wix_id===r.form_id),r)}),r.contact_source_id?button('Gérer le contact Wix',{onClick:()=>contactEditor(r.contact_source_id,r.connection_id)}):null));
-   pane.append(act('Qualifier dans le CRM',()=>command('/requests/'+r.id+'/qualify',{version:r.version})),button('Répondre dans Mail Workspace',{onClick:()=>{const email=source.email||source.email_adress||source.e_mail_03e2||source.email_443e;openMailComposer(()=>{},null,{toEmails:email?[email]:[],subject:'Votre demande auprès de Squared Group'});} }));
+   const journey = stack(), result = h('div', { role:'status' });
+   async function showLead(id) {
+    journey.replaceChildren(button('Ouvrir le prospect associé',{iconName:'users',onClick:()=>openSpecializedRecord('leads',id)}));
+    try { journey.append(await commercialJourney('leads',id)); }
+    catch (error) { journey.append(notice(error.message,'warning')); }
+   }
+   if((state.user.permissions||[]).includes('manageSales')){
+    if(r.lead_id)void showLead(r.lead_id);
+    else journey.append(button('Qualifier dans le CRM',{iconName:'users',onClick:async event=>{
+     const action=event.currentTarget, revision=d.version;action.disabled=true;
+     try {
+      const qualified=await command('/requests/'+r.id+'/qualify',{version:revision});
+      const latest=await call(base+'/requests/'+r.id);
+      if(latest.request?.version===revision+1){d.version=latest.request.version;d.state='qualified';}
+      else result.replaceChildren(notice('La demande a changé. Rouvrez sa fiche avant d’enregistrer d’autres modifications.','warning'));
+      await showLead(qualified.leadID);
+      await refresh();
+     }catch(error){result.replaceChildren(notice(error.message,'error'));action.disabled=false;}
+    }}));
+   }
+   pane.append(journey,result,button('Répondre dans Mail Workspace',{onClick:()=>{const email=source.email||source.email_adress||source.e_mail_03e2||source.email_443e;openMailComposer(()=>{},null,{toEmails:email?[email]:[],subject:'Votre demande auprès de Squared Group'});} }));
    const details=h('details',{},h('summary',{text:'Historique et contenu d’origine'}),h('p',{text:stringify(r.original_snapshot?.submissions)}));
    for(const event of current.history)details.append(h('p',{text:event.created_at+' · '+event.action}));pane.append(details);
-  },async d=>{d.ownerID||=null;d.dueAt=d.dueAt?new Date(d.dueAt+'Z').toISOString():null;if(d.state==='deleted'&&!await confirmDialog({title:'Retirer de Workspace ?',message:'La soumission Wix et l’historique sont conservés.',danger:true}))return;await command('/requests/'+r.id,d,'PUT');await refresh();});
+  },async d=>{if(d.state==='deleted'&&!await confirmDialog({title:'Retirer de Workspace ?',message:'La soumission Wix et l’historique sont conservés.',danger:true}))throw Error('Retrait annulé.');await command('/requests/'+r.id,{...d,ownerID:d.ownerID||null,dueAt:d.dueAt?new Date(d.dueAt+'Z').toISOString():null},'PUT');await refresh();});
  }
  function submissionEditor(f,r){
   if(!f)return;const body={operationID:uid(),connectionID:f.connection_id,action:r?'update':'create',formID:f.wix_id,...(r?{id:r.source_id,revision:r.source_revision}:{}),values:clone(r?.source_snapshot?.submissions||{}),confirmed:true};
@@ -125,7 +162,8 @@ export async function renderSiteIntegration(initial='requests'){
   }else if(section==='automations'){
    const d=await call(base+'/automations?offset='+offset);records=append?[...records,...d.jobs]:d.jobs;next=d.nextOffset;if(permissions().manageRules)header.append(button('Nouvelle règle',{onClick:()=>ruleEditor()}));
    for(const rule of d.rules)content.append(card(rule.name,rule.trigger+' · '+rule.sender_owner+' · '+(rule.enabled?'active':'inactive'),button('Configurer et prévisualiser',{onClick:()=>ruleEditor(rule)})));
-   for(const job of records)content.append(card(job.recipient,job.due_at+' · '+job.state,stack(job.error?notice(job.error,'warning'):null,['failed','uncertain'].includes(job.state)?act('Relancer après vérification',async()=>{if(await confirmDialog({title:'Relancer cet e-mail ?',message:'Confirmez que vous avez vérifié sa non-livraison chez le prestataire. Une relance d’un envoi incertain peut produire un doublon.',danger:true}))await command('/mail-jobs/'+job.id+'/retry',{confirmed:true,deliveryChecked:true});}):null)));
+   for(const job of records)content.append(card(job.recipient,job.due_at+' · '+job.state,
+    stack(job.error?notice(job.error,'warning'):null,['failed','uncertain'].includes(job.state)?button('Examiner la livraison',{onClick:()=>openMailFailure(job,refresh)}):null)));
    const inventoryPane=h('details',{},h('summary',{text:'Inventaire des automatisations Wix'}));content.append(inventoryPane);if(permissions().manageConnection)inventoryPane.append(act('Actualiser l’inventaire Wix',()=>command('/connections/'+connection().id+'/inventory')));
    for(const c of d.inventory)for(const a of c.automation_inventory||[]){const controls=[];
     if(permissions().manageWixAutomations){controls.push(act('Lire l’état actuel',()=>command('/wix-automations/command',{operationID:uid(),connectionID:c.id,id:a.id,action:'readAutomation'})));

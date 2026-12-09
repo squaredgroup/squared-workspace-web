@@ -35,7 +35,8 @@ export async function renderNotifications(){
     }):[emptyState(context.filter==="unread"?"Tout est lu":"Aucune notification",term?"Aucun résultat pour cette recherche.":"Les informations nouvelles apparaîtront ici.","notification")]));
   }
   search.addEventListener("input",()=>{context.query=search.value;draw();});
-  root.append(pageHeader({eyebrow:"Votre attention",title:"Notifications",subtitle:"Séparez les informations des décisions à prendre.",actions:[button("Actualiser",{iconName:"sync",onClick:reload})]}),decisions,controls,results);
+  root.append(h('header',{class:'squad-notification-header'},h('span',{class:'sq-notifications-head-icon'},icon('notification',21,true,'#d3213d')),
+    h('h1',{text:'Notifications'}),button('Actualiser',{iconName:'sync',onClick:reload})),decisions,controls,results);
   if(state.online)await reload();else{notifications=[...(state.workspace?.notifications||[])];draw();}
   return root;
 }

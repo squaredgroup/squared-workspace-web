@@ -37,10 +37,48 @@ export async function openDossier(area,record,definition,canWrite,onChanged=asyn
  history.append(displayValue(data.history,'Historique'));if(data.nextHistoryCursor)history.append(button('Charger tout l’historique',{onClick:loadHistory}));content.replaceChildren(h('div',{class:'sq-viewer-toolbar'},statusDot(item.state,labels[item.state]),h('span',{text:`${item.progress}% · version ${item.version}`})),actions,fields,h('h3',{text:'Étapes et preuves'}),steps,h('h3',{text:'Historique'}),history);
  };await reload();return dialog;
 }
-export async function renderDossiers(area,{kind,tab,title}={}){
- const root=h('div',{class:'sq-pane'}),content=h('div'),catalog=await call('/v1/workflows/dossiers/'+area+'/catalog');let definition=catalog.definitions.find(d=>d.kind===kind)||catalog.definitions.find(d=>d.tab===tab)||catalog.definitions[0];if(!definition)return emptyState('Aucun parcours dans ce périmètre','Les définitions disponibles dépendent de votre compte.');
- const selector=select(definition.kind,catalog.definitions.map(d=>({value:d.kind,label:d.title}))),reload=async()=>{const rows=await pages('/v1/workflows/dossiers/'+area+'?kind='+encodeURIComponent(definition.kind));const actions=r=>[{label:'Fiche, contrôles et historique',icon:'document',group:'Consulter',run:()=>openDossier(area,r,definition,catalog.canWrite,reload)},...(catalog.canWrite&&!['completed','cancelled'].includes(r.state)?[{label:'Modifier',icon:'edit',group:'Gérer',run:()=>editDossier(area,definition,r,reload)}]:[])];content.replaceChildren(dataTable({rows,name:'dossiers-'+area,columns:[{id:'title',label:'Dossier'},{id:'state',label:'État',render:r=>statusDot(r.state,labels[r.state])},{id:'progress',label:'Contrôles',value:r=>r.progress+' %'},{id:'updatedAt',label:'Modifié le',value:r=>formatDate(r.updatedAt)}],onOpen:r=>openDossier(area,r,definition,catalog.canWrite,reload),actions,selectionActions:selected=>[{label:'Ouvrir les informations',icon:'document',run:()=>modal({title:'Sélection · '+selected.length+' dossier(s)',content:displayValue(selected),wide:true})}]}));};selector.addEventListener('change',()=>{definition=catalog.definitions.find(d=>d.kind===selector.value);void reload();});
- root.append(pageHeader({eyebrow:'Parcours métier',title:title||definition.tab,subtitle:'Fiches spécialisées, contrôles documentés et historique des décisions.',actions:[catalog.canWrite?button('Nouveau dossier',{kind:'primary',iconName:'add',onClick:()=>editDossier(area,definition,null,reload)}):null,button('',{iconName:'sync',ariaLabel:'Actualiser les dossiers',onClick:reload})].filter(Boolean)}),field('Parcours',selector),content);await reload();return root;
+export async function renderDossiers(area,{kind,tab,title,fixed=false}={}){
+ const root=h('div',{class:'sq-pane stack'}),content=h('div'),catalog=await call('/v1/workflows/dossiers/'+area+'/catalog');
+ let definition=catalog.definitions.find(d=>d.kind===kind)||catalog.definitions.find(d=>d.tab===tab)||(!fixed?catalog.definitions[0]:null);
+ if(!definition)return emptyState('Aucun parcours dans ce périmètre','Les définitions disponibles dépendent de votre compte.');
+ const selector=select(definition.kind,catalog.definitions.map(d=>({value:d.kind,label:d.title})));
+ const week=h('div',{class:'sq-operation-actions'}),weekLabel=h('strong',{role:'status'});
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const start=new Date(today+'T12:00:00Z');
+ start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+ let generation=0;
+ const move=days=>{start.setUTCDate(start.getUTCDate()+days);void reload();};
+ week.append(button('Semaine précédente',{iconName:'ArrowLeft',onClick:()=>move(-7)}),
+  weekLabel,button('Semaine suivante',{iconName:'ArrowRight',onClick:()=>move(7)}));
+ async function reload(){
+  const local=definition,token=++generation,weekly=local.kind==='staff-shift';
+  week.hidden=!weekly;
+  const query=new URLSearchParams({kind:local.kind});
+  if(weekly){query.set('week',start.toISOString().slice(0,10));weekLabel.textContent='Semaine du '+formatDate(start);}
+  content.setAttribute('aria-busy','true');
+  try {
+   const rows=await pages('/v1/workflows/dossiers/'+area+'?'+query);
+   if(token!==generation)return;
+   const open=record=>openDossier(area,record,local,catalog.canWrite,reload);
+   const actions=record=>[{label:'Fiche, contrôles et historique',icon:'document',group:'Consulter',run:()=>open(record)},
+    ...(catalog.canWrite&&!['completed','cancelled'].includes(record.state)?[
+     {label:'Modifier',icon:'edit',group:'Gérer',run:()=>editDossier(area,local,record,reload)}]:[])];
+   const columns=[{id:'title',label:'Dossier'},{id:'state',label:'État',render:record=>statusDot(record.state,labels[record.state])},
+    {id:'progress',label:'Contrôles',value:record=>record.progress+' %'}];
+   if(weekly)columns.push({id:'hours',label:'Créneau',value:({fields:{startsAt,startTime,endsAt,endTime}={}})=>
+    [startsAt,startTime,'→',endsAt,endTime].filter(Boolean).join(' ')});
+   else columns.push({id:'updatedAt',label:'Modifié le',value:record=>formatDate(record.updatedAt)});
+   content.replaceChildren(dataTable({rows,name:'dossiers-'+area,columns,onOpen:open,actions,
+    selectionActions:selected=>[{label:'Ouvrir les informations',icon:'document',run:()=>modal({title:'Sélection · '+selected.length+' dossier(s)',content:displayValue(selected),wide:true})}]}));
+  }catch(error){if(token===generation)content.replaceChildren(emptyState('Dossiers indisponibles',errorMessage(error),'warning'));}
+  finally{if(token===generation)content.removeAttribute('aria-busy');}
+ }
+ selector.addEventListener('change',()=>{definition=catalog.definitions.find(d=>d.kind===selector.value);void reload();});
+ root.append(pageHeader({eyebrow:'Parcours métier',title:title||definition.tab,subtitle:'Fiches spécialisées, contrôles documentés et historique des décisions.',
+  actions:[catalog.canWrite?button('Nouveau dossier',{kind:'primary',iconName:'add',onClick:()=>editDossier(area,definition,null,reload)}):null,
+   button('',{iconName:'sync',ariaLabel:'Actualiser les dossiers',onClick:reload})].filter(Boolean)}),fixed?null:field('Parcours',selector),week,content);
+ await reload();
+ return root;
 }
 export async function renderGroup(laneID='direction'){
  const catalog=await call('/v1/workflows/group/catalog'),lanes=catalog.lanes||[];let lane=lanes.find(l=>l.id===laneID)||lanes[0];if(!lane)return emptyState('Aucun parcours autorisé','Le compte ne dispose pas d’un accès à ces activités.');const root=h('div',{class:'sq-pane'}),selector=select(lane.id,lanes.map(l=>({value:l.id,label:l.title}))),guide=h('p',{class:'sq-inline-notice'}),pane=h('div');const show=async()=>{guide.textContent=lane.guide;pane.replaceChildren(await renderDossiers(lane.area,{kind:lane.kinds[0],title:lane.title}));};selector.addEventListener('change',()=>{lane=lanes.find(l=>l.id===selector.value);void show();});root.append(field('Activité du groupe',selector),guide,pane);await show();return root;
