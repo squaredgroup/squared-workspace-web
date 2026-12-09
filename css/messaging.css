@@ -252,7 +252,6 @@ html[data-theme="light"] .sq-messages{--chat-surface:#fff;--chat-canvas:#f7f8fa;
  .workspace .sq-messages .sq-message-draft{padding:4px 6px 0}
  .workspace .sq-messages .sq-attachment{width:280px;max-width:100%;border-radius:13px}
  .workspace .sq-messages .sq-scroll-latest:not([hidden]){bottom:12px;right:14px}
- html.sq-keyboard-open .workspace .sq-messages.sq-conversation-open .sq-message-panel{height:var(--sq-viewport-height);min-height:0}
 }
 @media(max-width:359px){.workspace .sq-messages .sq-inbox-title .card-title{font-size:26px}.workspace .sq-messages .sq-thread-heading{padding-inline:7px}.workspace .sq-messages .sq-thread-avatar{display:none}.workspace .sq-messages .sq-thread-heading strong{font-size:12px}.workspace .sq-messages .message-thread{padding-inline:12px}.workspace .sq-messages .message-bubble{max-width:87%}.sq-attachment-card-pdf{grid-template-columns:118px minmax(0,1fr)}}
 @media(max-width:600px){

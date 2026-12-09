@@ -425,7 +425,12 @@ html[data-theme="light"] .sq-messages {
 
 @media (max-width: 880px) {
   :root { --sq-action-size: 44px; --sq-page-spacing: 12px; }
-  .workspace .topbar { display: flex; padding: 6px 10px; }
+  .workspace { flex-direction: column; height: var(--sq-viewport-height, 100dvh); min-height: 0; }
+  .workspace > .main { flex: 1 1 auto; height: auto; }
+  .workspace .topbar {
+    display: flex;
+    padding: calc(6px + var(--sq-safe-top)) max(10px, var(--sq-safe-right)) 6px max(10px, var(--sq-safe-left));
+  }
   .workspace .topbar > :is(.sq-topbar-leading, .sq-home-search, .top-actions) { display: none; }
   .workspace .sq-phone-topbar { display: flex; align-items: center; width: 100%; min-width: 0; gap: 6px; }
   .workspace .sq-phone-topbar > :is(.button, .icon-button) {
@@ -463,12 +468,25 @@ html[data-theme="light"] .sq-messages {
   }
   .sq-phone-navigation > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--sq-muted); }
   .sq-phone-navigation > .icon:last-child { margin-inline-start: auto; }
-  html.sq-keyboard-open .workspace .sq-unified-tabs { display: none; }
+  html.sq-keyboard-open .workspace .sq-unified-tabs,
+  .workspace:has(.sq-messages.sq-conversation-open) .sq-unified-tabs { display: none; }
   .workspace .content .page-head { padding: 2px 0 4px; }
   .workspace .content { padding: 12px 10px !important; }
   .workspace .content:has(> .sq-messages) { padding: 0 !important; }
+  .workspace .content:has(> .sq-messages.sq-conversation-open) { display: flex; overflow: hidden; }
+  .workspace .sq-messages.sq-conversation-open { flex: 1; min-height: 0; }
+  .workspace .sq-messages.sq-conversation-open .sq-messenger-shell,
+  .workspace .sq-messages.sq-conversation-open .sq-message-panel { height: 100%; }
   .workspace .sq-messages .sq-conversation-list > .card-head { min-height: 0; }
-  .workspace .mobile-tabs button { border-radius: 10px; }
+  .workspace > .mobile-tabs {
+    position: relative;
+    inset: auto;
+    flex: none;
+    height: auto;
+    min-height: calc(56px + var(--sq-safe-bottom));
+    background: var(--sq-surface);
+  }
+  .workspace .mobile-tabs button { min-height: 44px; padding-block: 4px; gap: 4px; border-radius: 10px; }
   .workspace .mobile-tabs button.active { background: var(--sq-control); }
   .workspace .mobile-tabs button.active::after { display: none; }
   .workspace .sq-search-field > input,
