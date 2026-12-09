@@ -15,7 +15,11 @@ export function focusTabs(){
   const matched=entries.find(item=>item.active.includes(state.route.section));
   return h("nav",{class:"mobile-tabs focus-tabs","aria-label":"Navigation mobile"},...entries.map(item=>{
     const active=item===matched||(!matched&&item.key==="spaces");
-    return h("button",{type:"button",class:active?"active":"","aria-label":item.title,"aria-current":active?"page":null,onClick:()=>go(item.key)},icon(item.key==="spaces"?"grid":item.key,22),h("span",{text:item.title}));
+    const opensSidebar=item.key==="spaces";
+    return h("button",{type:"button",class:active?"active":"","aria-label":item.title,"aria-current":active&&!opensSidebar?"page":null,
+      "aria-expanded":opensSidebar?String(state.sidebarOpen):null,
+      onClick:()=>opensSidebar?setState({sidebarOpen:!state.sidebarOpen}):go(item.key)},
+      icon(opensSidebar?"grid":item.key,18,active),h("span",{text:item.title}));
   }));
 }
 export function focusHeader({search,tools,refresh}){

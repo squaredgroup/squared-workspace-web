@@ -154,7 +154,7 @@ function sync() {
   const current = `${state.route.section}/${state.route.subpage || ""}`;
   if (current !== routeKey) { routeKey = current; if (allowed(state.route.section)) recent = [state.route.section, ...recent.filter(key => key !== state.route.section)].slice(0, 8); }
   const actions = shell.querySelector(".top-actions");
-  if (actions && !actions.querySelector(".sq-mobile-tools-trigger")) {
+  if (actions && !shell.querySelector(".sq-phone-topbar") && !actions.querySelector(".sq-mobile-tools-trigger")) {
     actions.querySelectorAll('[aria-label="Changer de thème"], [aria-label="Déconnexion"]').forEach(node => node.classList.add("sq-mobile-overflow"));
     const tools = iconButton("grid", "Outils Workspace", openTools); tools.classList.add("sq-mobile-tools-trigger"); actions.append(tools);
   }
@@ -174,7 +174,7 @@ function sync() {
   const offlineCopy = "Connexion interrompue. Aucune action serveur n’est mise en attente. Réessayez après le retour du réseau.";
   if (networkCopy && networkCopy.textContent !== offlineCopy) networkCopy.textContent = offlineCopy;
   shell.querySelectorAll(".content table:has(thead)").forEach(table => {
-    if (table.closest(".sq-scroll-region") || table.getAttribute("role") === "presentation") return;
+    if (table.closest(".sq-scroll-region, .sq-table-scroll") || table.getAttribute("role") === "presentation") return;
     const wrapper = h("div", { class: "sq-scroll-region", tabindex: "0", role: "region", "aria-label": table.getAttribute("aria-label") || "Tableau défilant horizontalement" });
     table.before(wrapper); wrapper.append(table);
   });

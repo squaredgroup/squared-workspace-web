@@ -4,10 +4,8 @@ html[data-theme="light"] .sq-messages{--chat-surface:#fff;--chat-canvas:#f7f8fa;
 .workspace .sq-messages .sq-messenger-shell{display:grid;grid-template-columns:300px minmax(0,1fr);height:calc(var(--sq-viewport-height,100dvh) - 132px);min-height:420px;max-height:980px;gap:0;border:1px solid var(--chat-line);border-radius:20px;overflow:hidden;background:var(--chat-surface);box-shadow:0 16px 40px rgba(0,0,0,.04)}
 .workspace .sq-messages :is(.sq-conversation-list,.sq-message-panel){display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;background:var(--chat-surface)}
 .workspace .sq-messages .sq-conversation-list{border-right:1px solid var(--chat-line)}
-.workspace .sq-messages .sq-inbox-brandbar{display:none}
 .workspace .sq-messages .sq-conversation-list>.card-head{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;flex-wrap:nowrap;gap:10px;padding:24px 20px 20px;margin:0;border:0}
 .workspace .sq-messages .sq-inbox-heading{display:grid;gap:7px;min-width:0}
-.workspace .sq-messages .sq-inbox-kicker{font-size:9px;font-weight:600;letter-spacing:.15em;color:var(--chat-muted)}
 .workspace .sq-messages .sq-inbox-title{display:flex;align-items:center;gap:8px}
 .workspace .sq-messages .sq-inbox-title .card-title{margin:0;font-size:22px;line-height:1.15;letter-spacing:-.055em;font-weight:700}
 .workspace .sq-messages .sq-inbox-count{font-size:10px;font-weight:600;color:var(--chat-muted);font-variant-numeric:tabular-nums;border:1px solid var(--chat-line);border-radius:6px;min-width:21px;line-height:21px;padding:0 5px;text-align:center}
@@ -210,23 +208,14 @@ html[data-theme="light"] .sq-messages{--chat-surface:#fff;--chat-canvas:#f7f8fa;
 .sq-pdf-sheet canvas{display:block;max-width:100%;height:max-content;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.18)}
 @media(max-width:1100px) and (min-width:881px){.workspace .sq-messages .sq-messenger-shell{grid-template-columns:260px minmax(0,1fr)}.workspace .sq-messages .message-thread{padding-inline:20px}}
 @media(max-width:880px){
- .workspace:has(.sq-messages) .topbar{display:none}
+ .workspace:has(.sq-messages.sq-conversation-open) .topbar{display:none}
  .workspace .content:has(.sq-messages){max-width:none;padding:0;margin:0}
- .workspace .sq-messages:not(.sq-conversation-open){min-height:calc(var(--sq-viewport-height) - var(--sq-mobile-nav-height) - var(--sq-safe-bottom));background:var(--chat-surface)}
+ .workspace .sq-messages:not(.sq-conversation-open){min-height:100%;background:var(--chat-surface)}
  .workspace .sq-messages .sq-messenger-shell{display:block;min-height:0;height:auto;max-height:none;margin:0;padding:0;gap:0;border:0;border-radius:0;background:transparent;box-shadow:none}
  .workspace .sq-messages .sq-conversation-list{padding:0 16px 24px;border:0;background:var(--chat-surface);overflow:visible;min-height:inherit}
- .workspace .sq-messages .sq-inbox-brandbar{display:flex;align-items:center;justify-content:space-between;min-height:calc(54px + var(--sq-safe-top));padding:calc(10px + var(--sq-safe-top)) 4px 10px;border-bottom:1px solid var(--chat-line)}
- .workspace .sq-messages .sq-inbox-brand{display:flex;align-items:center;gap:8px}
- .workspace .sq-messages .sq-inbox-brand>img{border-radius:8px;object-fit:contain;background:#080808}
- .workspace .sq-messages .sq-inbox-wordmark{font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--chat-muted)}
- .workspace .sq-messages .sq-inbox-account{display:flex;align-items:center;gap:2px}
- .workspace .sq-messages .sq-inbox-account .icon-button{width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:8px;background:transparent}
- .workspace .sq-messages .sq-inbox-profile{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:transparent}
- .workspace .sq-messages .sq-inbox-profile>.profile-avatar{border-radius:8px}
  .workspace .sq-messages .sq-conversation-list>.card-head{min-height:100px;padding:22px 4px 20px}
  .workspace .sq-messages .sq-inbox-title .card-title{font-size:29px;letter-spacing:-.065em}
  .workspace .sq-messages .sq-inbox-summary{font-size:11px}
- .workspace .sq-messages .sq-inbox-kicker{font-size:8px}
  .workspace .sq-messages .sq-new-conversation{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:12px}
  .workspace .sq-messages .sq-inbox-body{overflow:visible}
  .workspace .sq-messages .sq-conversation-search{gap:10px;padding:0 2px 12px}

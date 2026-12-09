@@ -1,6 +1,7 @@
 import { collaborationPreparation, previewCollaboration } from '../native/collaboration-dossier.js';
 import { openRecord } from '../focus-records.js';
-import { pageHeader, row } from '../ui.js';
+import { pageHeader, icon, searchField } from '../ui.js';
+import { statusDot } from '../native/components.js';
 import {
   actions, button, call, card, emptyState, errorMessage, field, h, hasAny, input, lifecycle,
   modal, notice, select, setRoute, stack, textarea
@@ -30,8 +31,9 @@ const publicationDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', 
 const shortDate = value => calendar.format(new Date(value));
 
 function disclosure(label, ...children) {
-  return h('details', {}, h('summary', { text: label }), stack(...children));
+  return h('details', {class:'sq-collaboration-disclosure'}, h('summary', {}, h('strong',{text:label}),icon('ChevronDown',14)), stack(...children));
 }
+const stateBadge = (value) => statusDot(value, states[value], ['new','reviewing'].includes(value) ? 'blue' : 'gray');
 
 function actionsPane(detail, read, updated) {
   const operation = select('note', Object.entries(operations).map(([value, label]) => ({ value, label })));
@@ -112,7 +114,7 @@ function actionsPane(detail, read, updated) {
 
 function publicFollowupPane(publish) {
   const heading = h('h3', { text: 'Suivi visible par la personne', tabIndex: -1 });
-  const information = stack();
+  const information = h('div',{class:'sq-collaboration-details'});
   const feedback = h('div', { role: 'status' });
   const pane = h('section', { class: 'sq-pane' }, heading, information, feedback);
 
@@ -177,9 +179,11 @@ export async function openCase(summary, changed = () => {}, openPerson = id => s
     followup.sync(current);
     publicFollowup.sync(current);
     information.replaceChildren(
-      h('p', { text: current.reference + ' · ' + states[current.state] }),
-      h('p', { text: current.email + ' (adresse déclarée)' }),
-      h('p', { text: 'Reçu le ' + shortDate(current.receivedAt) + ' · Conservation jusqu’au ' + shortDate(current.expiresAt) })
+      h('div',{class:'sq-collaboration-identity'},h('span',{class:'sq-tool-symbol'},icon('user',19)),
+        h('div',{},h('strong',{text:current.email}),h('small',{text:'Adresse e-mail déclarée'})),stateBadge(current.state)),
+      h('dl',{class:'sq-collaboration-facts'},...[['Référence',current.reference],['Reçu le',shortDate(current.receivedAt)],
+        ['Conservation jusqu’au',shortDate(current.expiresAt)]].map(([label,value])=>
+        h('div',{},h('dt',{text:label}),h('dd',{text:value}))))
     );
     history.replaceChildren(...(current.entries.length ? current.entries.map(entry => stack(
       h('strong', { text: (operations[entry.kind] || 'Suivi') + ' · ' + shortDate(entry.createdAt) }),
@@ -270,7 +274,7 @@ export async function openCase(summary, changed = () => {}, openPerson = id => s
     h('p', { text: idea.prompt })
   )));
   const dialog = modal({
-    title: detail.name, wide: true,
+    title: detail.name, subtitle:'Dossier de collaboration', wide: true, className:'sq-collaboration-sheet',
     content: stack(information,
       button('Ouvrir la fiche People', { onClick: () => { dialog.close(); void openPerson(detail.personId); } }),
       actions(button('Aperçu A4', { iconName:'document', onClick:()=>previewCollaboration(detail, answersAsDisplayed(detail)) }),
@@ -285,7 +289,7 @@ export async function openCase(summary, changed = () => {}, openPerson = id => s
 }
 
 export async function renderCollaboration({ personId, openPerson } = {}) {
-  const root = stack();
+  const root = h('div',{class:'sq-pane sq-collaboration-page'});
   root.append(pageHeader({
     eyebrow: 'People', title: 'Dossiers de collaboration',
     subtitle: personId ? 'Demandes associées à cette fiche People.' : 'Demandes reçues depuis le questionnaire Squared Group.',
@@ -297,13 +301,13 @@ export async function renderCollaboration({ personId, openPerson } = {}) {
     root.append(emptyState('Accès réservé', 'Ce suivi est réservé aux personnes habilitées à examiner les dossiers.'));
     return root;
   }
-  const results = stack();
+  const results = h('div',{class:'sq-collaboration-results'});
   const feedback = h('div');
-  const search = input('', { type: 'search', maxLength: 150 });
+  const search = input('', { type: 'search', maxLength: 150, placeholder:'Nom, e-mail ou référence' });
   const filter = select('', [{ value: '', label: 'Tous les états' }, ...options]);
-  const filterButton = button('Rechercher', { type: 'submit', kind: 'primary' });
-  const controls = h('form', { class: 'sq-pane' }, field('Nom, adresse e-mail ou référence', search),
-    field('État', filter), actions(filterButton));
+  const filterButton = button('Rechercher', { type:'submit',kind:'primary',iconName:'search' });
+  const controls = h('form', { class:'sq-collaboration-filter' },searchField(search,'Nom, adresse e-mail ou référence'),
+    field('État du dossier', filter),filterButton);
   let applied = new URLSearchParams();
   let next = null;
   let records = [];
@@ -313,10 +317,7 @@ export async function renderCollaboration({ personId, openPerson } = {}) {
   lifecycle(root, () => { stopped = true; });
 
   function draw() {
-    const rows = records.map(item => row({
-      title: item.name, subtitle: item.reference + ' · ' + shortDate(item.receivedAt),
-      meta: states[item.state],
-      actions: [button('Ouvrir', { onClick: async () => {
+    const rows = records.map(item => h('button',{class:'sq-collaboration-row',type:'button',onClick:async () => {
         if (open || stopped) return;
         open = true;
         try {
@@ -328,9 +329,13 @@ export async function renderCollaboration({ personId, openPerson } = {}) {
         } catch (error) {
           feedback.replaceChildren(notice(errorMessage(error), 'error'));
         } finally { open = false; }
-      } })]
-    }));
-    results.replaceChildren(...(rows.length ? rows : [emptyState('Aucun dossier', 'Aucune demande ne correspond à cette recherche.')]));
+      }},h('span',{class:'sq-tool-symbol'},icon('document',18)),
+      h('span',{class:'sq-collaboration-row-meta'},h('strong',{text:item.name}),
+        h('small',{text:item.reference+' · '+shortDate(item.receivedAt)})),
+      stateBadge(item.state),icon('ArrowRight',12)));
+    results.replaceChildren(rows.length?h('section',{class:'sq-collaboration-directory'},
+      h('header',{},h('h2',{text:'Demandes reçues'}),h('span',{text:String(rows.length),'aria-label':rows.length+' dossiers affichés'})),
+      ...rows):emptyState('Aucun dossier','Aucune demande ne correspond à cette recherche.'));
     if (next) results.append(button('Charger la suite', { onClick: () => void load(next) }));
   }
 

@@ -60,7 +60,7 @@ export function setGroupOpen(group,open){
 }
 export function setAppearance(patch){ state.appearance={...state.appearance,...patch}; preferences.set("sq-web-appearance",JSON.stringify(state.appearance)); applyAppearance(); notify(); }
 export function applyAppearance(){
-  const preference=["light","dark"].includes(state.appearance.mode)?state.appearance.mode:"dark";
+  const preference=["light","dark","system"].includes(state.appearance.mode)?state.appearance.mode:"dark";
   const mode=preference==="system"?(colorScheme.matches?"light":"dark"):preference;
   const density=["dense","airy","balanced"].includes(state.appearance.density)?state.appearance.density:"balanced";
   const width=["focused","balanced","wide"].includes(state.appearance.contentWidth)?state.appearance.contentWidth:"balanced";

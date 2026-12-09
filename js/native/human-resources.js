@@ -1,7 +1,8 @@
 import { hrPages } from './hr-navigation.js';
 import { state, setRoute } from '../store.js';
 import { uploadFile } from '../api.js';
-import { h, icon, input, select, field, button, textarea, pageHeader, emptyState, modal, toast, errorMessage, formatDate } from '../ui.js';
+import { h, icon, input, select, field, button, textarea, pageHeader, emptyState, modal, toast, errorMessage, formatDate, searchField } from '../ui.js';
+import { normalize } from '../focus-model.js';
 import { call, pages } from './api.js';
 import { hasAny, dataTable, confirmDialog, downloadBlob, labelFor, scope } from './components.js';
 import { renderDossiers } from './dossiers.js';
@@ -15,25 +16,27 @@ const groups = [
 
 
 function landing() {
-  const root = h('div', { class: 'sq-pane stack' }, pageHeader({ eyebrow: 'Organisation', title: 'Ressources humaines',
+  const root = h('div', { class: 'sq-pane sq-hr-page' }, pageHeader({ eyebrow: 'Organisation', title: 'Ressources humaines',
     subtitle: hrPages[0].summary }));
   const search = input('', { type: 'search', placeholder: 'Rechercher un outil RH' });
-  const result = h('div', { class: 'stack' });
+  const result = h('div', { class: 'sq-hr-groups' });
+  const allowed = hrPages.filter(page => page.id !== 'human-resources' && hasAny(page.permissions));
   const draw = () => {
-    const term = search.value.trim().toLocaleLowerCase('fr');
-    const allowed = hrPages.filter(page => hasAny(page.permissions) &&
-      (page.title + ' ' + page.summary).toLocaleLowerCase('fr').includes(term));
+    const term = normalize(search.value.trim());
+    const matches = allowed.filter(page => normalize(page.title + ' ' + page.summary).includes(term));
     result.replaceChildren(...groups.map(([group, ids]) => {
-      const tiles = allowed.filter(page => ids.includes(page.id));
-      return tiles.length ? h('section', { class: 'stack' }, h('h2', { text: group }),
-        h('div', { class: 'squad-hr-grid' }, ...tiles.map(page => h('button', { type: 'button', class: 'squad-priority',
-          onClick: () => setRoute('team', page.id) }, h('span', { class: 'squad-priority-icon' }, icon(page.icon, 18)),
-        h('span', {}, h('strong', { text: page.title }), h('small', { text: page.summary })), icon('ArrowRight', 13))))) : null;
+      const tiles = ids.map(id=>matches.find(page=>page.id===id)).filter(Boolean);
+      return tiles.length ? h('section', { class: 'sq-hr-group' }, h('h2', { text: group }),
+        h('div', { class: 'squad-hr-grid' }, ...tiles.map(page => h('button', { type: 'button', class: 'sq-hr-link',
+          onClick: () => setRoute('team', page.id) }, h('span', { class: 'sq-tool-symbol' }, icon(page.icon, 19)),
+        h('span', {}, h('strong', { text: page.title }), h('small', { text: page.summary })), icon('ArrowRight', 12))))) : null;
     }).filter(Boolean));
-    if (!result.children.length) result.append(emptyState('Aucun outil trouvé', 'Essayez un autre mot-clé.', 'search'));
+    if (!result.children.length) result.append(allowed.length?emptyState('Aucun outil trouvé', 'Essayez un autre mot-clé.', 'search'):
+      emptyState('Outils RH indisponibles','Votre rôle ne donne accès à aucun de ces outils.','shield'));
   };
   search.addEventListener('input', draw);
-  root.append(field('Rechercher', search), result);
+  if(allowed.length)root.append(searchField(search,'Rechercher un outil RH'));
+  root.append(result);
   draw();
   return root;
 }

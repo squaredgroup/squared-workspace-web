@@ -1,7 +1,7 @@
 import { getDraft, saveDraft, viewContext } from "../focus-state.js";
 import { canAccessSection } from "../config.js";
 import { openRecord } from "../focus-records.js";
-import { state, subscribe, setRoute, setAppearance } from "../store.js";
+import { state, subscribe, setRoute } from "../store.js";
 import { loadWorkspace, sendConversationMessage, createConversation, markConversationRead, editConversationMessage, deleteConversationMessage, reactToConversationMessage, flagConversationMessage, updateConversationPreferences, updateConversationDetails, updateConversationParticipants, deleteConversation, uploadFile, downloadFile, fetchFileBlob } from "../api.js";
 import { h, card, button, icon, iconButton, modal, field, input, textarea, toast, errorMessage, emptyState, formatDate, profileAvatar, announce, confirmAction } from "../ui.js";
 import { openProposalPicker, proposalCard } from "../message-proposals.js";
@@ -249,8 +249,7 @@ export async function renderMessages(subpage="messages") {
   const reload = async () => { await loadWorkspace(); if (alive()) paint(); };
   const inboxCount = h("span", { class: "sq-inbox-count" });
   const inboxSummary = h("small", { class: "sq-inbox-summary" });
-  leftCard.prepend(h("div", { class: "sq-inbox-brandbar" }, h("div", { class: "sq-inbox-brand" }, h("img", { src: "/assets/squaredgroup-logo.png", alt: "Squared", width: 28, height: 28 }), h("span", { text: "WORKSPACE", class: "sq-inbox-wordmark" })), h("div", { class: "sq-inbox-account" }, iconButton("sun", "Changer de thème", () => setAppearance({ mode: document.documentElement.dataset.theme === "dark" ? "light" : "dark" })), iconButton("sliders", "Outils Workspace", openTools), h("button", { type: "button", class: "sq-inbox-profile", "aria-label": "Ouvrir mon profil", onClick: () => setRoute("profile") }, profileAvatar(state.user, { size: 30, ariaHidden: true })))));
-  leftCard.querySelector(":scope > .card-head").replaceChildren(h("div", { class: "sq-inbox-heading" }, h("span", { class: "sq-inbox-kicker", text: "MESSAGES" }), h("div", { class: "sq-inbox-title" }, h("h1", { class: "card-title", text: "Conversations" }), inboxCount), inboxSummary), button("Nouvelle conversation", { iconName: "edit", ariaLabel: "Nouvelle conversation", className: "sq-new-conversation", onClick: () => newConversation(reload) }));
+  leftCard.querySelector(":scope > .card-head").replaceChildren(h("div", { class: "sq-inbox-heading" }, h("div", { class: "sq-inbox-title" }, h("h1", { class: "card-title", text: "Messages" }), inboxCount), inboxSummary), button("Nouvelle conversation", { iconName: "edit", ariaLabel: "Nouvelle conversation", className: "sq-new-conversation", onClick: () => newConversation(reload) }));
   root.append(h("div", { class: "split-view sq-messenger-shell" }, leftCard, rightCard));
   const search = h("input", { class: "search-input", type: "search", placeholder: "Rechercher une conversation…", "aria-label": "Rechercher une conversation", value: listQuery });
   const results = h("div", { class: "sq-conversation-results" });

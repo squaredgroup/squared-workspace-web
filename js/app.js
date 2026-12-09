@@ -66,7 +66,7 @@ function systemState(){
 function unreadNotifications(){return activeUnreadNotifications(state.workspace,state.user).length}
 function notificationButton(label="Notifications"){
   const count=unreadNotifications();
-  return h("button",{class:"icon-button notification-trigger",type:"button","aria-label":count?`${label}, ${count} non lue${count>1?"s":""}`:label,title:"Notifications",onClick:()=>setRoute("notifications")},icon("notification",17),count?h("i",{class:"notification-indicator","aria-hidden":"true"}):null);
+  return h("button",{class:"icon-button notification-trigger",type:"button","aria-label":count?`${label}, ${count} non lue${count>1?"s":""}`:label,title:"Notifications",onClick:openNotifications},icon("notification",17),count?h("i",{class:"notification-indicator","aria-hidden":"true"}):null);
 }
 async function refreshWorkspace(button){
   if(state.loading||!state.online)return;
@@ -75,40 +75,44 @@ async function refreshWorkspace(button){
   catch(error){toast(errorMessage(error),"error",6000)}
   finally{setState({loading:false});if(button.isConnected){button.disabled=false;button.removeAttribute("aria-busy")}}
 }
+async function openNotifications(){
+  const content=h('div',{class:'squad-notification-panel-content'},skeletonPage());
+  const actor=state.user?.id,route=state.route;
+  const count=unreadNotifications();
+  let unsubscribe;
+  const {close,panel}=modal({
+    title:'Notifications',subtitle:count?`${count} non lue${count>1?'s':''}`:'Tout est à jour',
+    leading:icon('notification',18,true,'var(--sq-danger)'),content,placement:'side',
+    className:'squad-notification-panel',
+    actions:[{label:'Voir toutes les notifications',icon:'ArrowRight',onClick:()=>{close();setRoute('notifications');}}],
+    onClose:()=>unsubscribe?.()
+  });
+  unsubscribe=subscribe(()=>{if(actor!==state.user?.id||route!==state.route)close();});
+  try {
+    const {renderNotifications}=await import('./modules/notifications.js');
+    const page=await renderNotifications({panel:true,onOpen:close,onUnreadCount:unread=>{
+      panel.querySelector('.sq-modal-subtitle').textContent=unread?`${unread} non lue${unread>1?'s':''}`:'Tout est à jour';
+    }});
+    if(content.isConnected&&state.user?.id===actor)content.replaceChildren(page);
+  } catch(error) {
+    if(content.isConnected)content.replaceChildren(emptyState('Notifications indisponibles',errorMessage(error),'warning'));
+  }
+}
 function topbar(){
-  const showNotifications=()=>{
-    const control=notificationButton();
-    const open=control.cloneNode(true);
-    open.addEventListener('click',async()=>{
-      const content=h('div',{class:'stack'},skeletonPage());
-      const actor=state.user?.id, route=state.route;
-      let unsubscribe;
-      const {close}=modal({title:'Notifications',content,wide:true,className:'squad-notification-panel',onClose:()=>unsubscribe?.()});
-      unsubscribe=subscribe(()=>{if(actor!==state.user?.id||route!==state.route)close();});
-      try {
-        const {renderNotifications}=await import('./modules/notifications.js');
-        const page=await renderNotifications();
-        if(content.isConnected&&state.user?.id===actor)content.replaceChildren(page);
-      } catch(error) {
-        if(content.isConnected)content.replaceChildren(emptyState('Notifications indisponibles',errorMessage(error),'warning'));
-      }
-    });
-    return open;
-  };
-  return nativeTopbar({search:openCommand,refresh:refreshWorkspace,notifications:showNotifications,logout:async()=>{await logout()}});
+  return nativeTopbar({search:openCommand,refresh:refreshWorkspace,notifications:notificationButton,tools:openTools,logout});
 }
 function moduleTabs(){ return unifiedNavigation(); }
 function subnav(){ return null; }
 const sidebarSettings = storage('local');
-const clampSidebar = width => Math.max(208, Math.min(390, Math.round(width)));
+const clampSidebar = width => Math.max(172, Math.min(360, Math.round(width)));
 function sidebarWidth() {
   const preferred = Number(sidebarSettings.get('squad.sidebar.width'));
-  return preferred ? clampSidebar(preferred) : 236;
+  return preferred ? clampSidebar(preferred) : 200;
 }
 function sidebarResizeHandle() {
   const handle = h('div', { class: 'squad-sidebar-resize', role: 'separator', tabindex: '0',
     'aria-label': 'Redimensionner la barre latérale', 'aria-orientation': 'vertical',
-    'aria-valuemin': '208', 'aria-valuemax': '390', 'aria-valuenow': String(sidebarWidth()) });
+    'aria-valuemin': '172', 'aria-valuemax': '360', 'aria-valuenow': String(sidebarWidth()) });
   const apply = width => {
     const next = clampSidebar(width);
     handle.closest('.workspace')?.style.setProperty('--squad-sidebar-width', next + 'px');
@@ -119,8 +123,8 @@ function sidebarResizeHandle() {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
     event.preventDefault();
     let width = Number(handle.getAttribute('aria-valuenow'));
-    if (event.key === 'Home') width = 208;
-    else if (event.key === 'End') width = 390;
+    if (event.key === 'Home') width = 172;
+    else if (event.key === 'End') width = 360;
     else width += event.key === 'ArrowLeft' ? -12 : 12;
     sidebarSettings.set('squad.sidebar.width', String(apply(width)));
   });
@@ -204,6 +208,11 @@ async function renderCurrent({focus=true}={}){
     if(generation!==renderGeneration||!refs.content)return;
     const apply=()=>{
       refs.content.replaceChildren(page);
+      const heading=page.matches('.page-head')?page:page.querySelector('.page-head');
+      if(heading&&!heading.querySelector('.sq-page-symbol')){
+        const symbol=SECTIONS[route.section]?.subpages?.find(item=>item.id===route.subpage)?.icon||route.section;
+        heading.prepend(h('span',{class:'sq-page-symbol','aria-hidden':'true'},icon(symbol,18)));
+      }
       const nav=subnav();if(nav)page.insertBefore(nav,page.children[1]||null);
       refs.content.setAttribute("aria-busy","false");renderedRouteKey=key;
       document.title=`${SECTIONS[route.section]?.title||"Workspace"} — Squared Workspace`;
@@ -259,7 +268,7 @@ function connectRealtime(){
 async function authenticated(){
   await Promise.all([loadMe(),loadWorkspace(),loadDomainCatalog().catch(()=>null)]);if(!state.user||!state.accessToken)return;
   const settings=await loadSettings().catch(()=>null);if(!state.user||!state.accessToken)return;
-  if(settings){state.settings=settings;const density=String(settings.dashboardDensity||'balanced').toLowerCase().replace('équilibrée','balanced').replace('aérée','airy');setAppearance({mode:settings.appearanceMode==='system'?'light':settings.appearanceMode||state.appearance.mode||'dark',density,contentWidth:settings.contentWidth||'balanced',compactSidebar:Boolean(settings.compactSidebar),reducedMotion:Boolean(settings.reducedMotion)});}
+  if(settings){state.settings=settings;const density=String(settings.dashboardDensity||'balanced').toLowerCase().replace('équilibrée','balanced').replace('aérée','airy');setAppearance({mode:settings.appearanceMode||state.appearance.mode||'dark',density,contentWidth:settings.contentWidth||'balanced',compactSidebar:Boolean(settings.compactSidebar),reducedMotion:Boolean(settings.reducedMotion)});}
   uiReady=true;buildShell();uiSignature=signature();connectRealtime();
 }
 function resetInterface(reason=""){renderedRouteKey="";uiReady=false;uiSignature="";renderGeneration++;refs={};stopRealtime();document.querySelector("#portal-root")?.replaceChildren();document.querySelectorAll(".overlay").forEach(node=>node.remove());document.querySelector(".toast-stack")?.replaceChildren();if(app)app.inert=false;renderAuth(authenticated,{message:reason==="expired"?"Votre session a expiré. Reconnectez-vous.":""})}

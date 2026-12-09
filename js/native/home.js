@@ -181,7 +181,9 @@ export function renderHome() {
   const flow = h('div', { class: 'squad-home-flow' });
   const history = h('div', { class: 'squad-home-history', 'aria-live': 'polite' });
   const greeting = h('div', { class: 'squad-home-greeting' });
-  const shelf = h('nav', { class: 'squad-home-priorities', 'aria-label': 'Vos priorités' });
+  const priorityCards = h('div', { class: 'squad-home-priorities' });
+  const shelf = h('section', { class: 'squad-home-priority-area' },
+    h('h2', { class: 'squad-home-priority-label', text: 'À votre attention' }),priorityCards);
   const area = textarea(current.pending ? '' : getDraft(key), { rows: 2, maxLength: 3000 });
   area.setAttribute('aria-label', 'Votre message à l’assistant');
   const shortcuts = h('div', { class: 'squad-home-shortcuts' });
@@ -208,7 +210,7 @@ export function renderHome() {
     scheduled[0] && ['Prochain rendez-vous', titleOf(scheduled[0].row), 'calendar', () => openRecord('events', scheduled[0].row.id)],
     unread[0] && ['Message à lire', titleOf(unread[0]), 'messages', () => openRecord('conversations', unread[0].id)]
   ].filter(Boolean);
-  for (const [title, detail, image, openItem] of choices) shelf.append(h('button', {
+  for (const [title, detail, image, openItem] of choices) priorityCards.append(h('button', {
     class: 'squad-priority', type: 'button', onClick: openItem
   }, h('span', { class: 'squad-priority-icon' }, icon(image, 16)), h('span', {}, h('strong', { text: title }), h('small', { text: detail })), icon('ArrowRight', 13)));
 
