@@ -82,7 +82,7 @@ export async function renderSettings(subpage=""){
   try{
     let settings=await loadSettings();
     const densityValue=String(settings.dashboardDensity||"balanced").toLowerCase().replace("équilibrée","balanced").replace("aérée","airy").replace("dense","dense");
-    const theme=select(settings.appearanceMode==="light"?"light":"dark",[{value:"light",label:"Clair"},{value:"dark",label:"Sombre"}]);
+    const theme=select(settings.appearanceMode||"dark",[{value:"system",label:"Système"},{value:"light",label:"Clair"},{value:"dark",label:"Sombre"}]);
     const density=select(densityValue,[{value:"airy",label:"Aérée"},{value:"balanced",label:"Équilibrée"},{value:"dense",label:"Dense"}]);
     const width=select(settings.contentWidth||"balanced",[{value:"focused",label:"Concentrée"},{value:"balanced",label:"Équilibrée"},{value:"wide",label:"Large"}]);
     const language=input(settings.language||"fr-FR"),timezone=input(settings.timezone||"Europe/Paris");

@@ -18,6 +18,7 @@
 @import "../css/native-sync.css";
 @import "../css/operations.css";
 @import "../css/squad-current.css";
+@import "../css/native-layout.css";
 
 @source "../index.html";
 @source "../js/**/*.js";
@@ -36,8 +37,6 @@
 }
 
 @media (max-width: 880px) {
-  .workspace .button.primary, .workspace .button.primary > span,
-  .modal .button.primary, .modal .button.primary > span { color: var(--sq-on-accent); }
   .workspace input:is([type="checkbox"],[type="radio"]),
   .modal input:is([type="checkbox"],[type="radio"]) {
     width: 20px; height: 20px; min-width: 20px; min-height: 20px;

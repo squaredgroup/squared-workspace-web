@@ -47,25 +47,63 @@ function areaNotificationCount(area){
  const metadata=new Map((state.workspace?.enterprise?.notificationMetadata||[]).map(row=>[row.notificationID,row]));return activeUnreadNotifications(state.workspace,state.user).filter(raw=>{const row={...raw,...raw.payload},meta=metadata.get(row.id),section=row.section||row.rootSection||meta?.section;return section?area.sections.includes(section):area.id==='dashboard';}).length;
 }
 export function toolsSection(){return h('section',{class:'studio-nav-section sq-tools','aria-label':'Outils et aide'},h('span',{class:'studio-nav-heading',text:'Outils et aide'}),...[
- ['trash','Corbeille','trash',''],['settings','Paramètres','settings',''],['support','Aide et support','HelpSign',''],['resources','Documentation','document','wiki'],['settings','Nouveautés','Sparkles','updates'],['dashboard','Synchronisation','sync','synchronization']
+ ['spaces','Espaces','grid',''],['trash','Corbeille','trash',''],['settings','Paramètres','settings',''],['support','Aide et support','HelpSign',''],['resources','Documentation','document','wiki'],['settings','Nouveautés','Sparkles','updates'],['dashboard','Synchronisation','sync','synchronization']
  ].filter(([section])=>canAccessSection(section,state.user)).map(([section,title,name,page])=>h('button',{type:'button',class:`nav-item ${state.route.section===section&&(!page||state.route.subpage===page)?'active':''}`,onClick:()=>setRoute(section,page)},icon(name,17),h('span',{text:title}))));}
-export function nativeTopbar({search,refresh,notifications,logout}){
- const mode=document.documentElement.dataset.theme||'light',theme=actionMenu([{label:'Clair',icon:'sun',run:()=>setAppearance({mode:'light'})},{label:'Sombre',icon:'moon',run:()=>setAppearance({mode:'dark'})}],{label:'Thème : clair ou sombre',iconName:mode==='light'?'sun':'moon'}),name=`${state.user?.firstName||state.user?.first_name||''} ${state.user?.lastName||state.user?.last_name||''}`.trim()||state.user?.email||'Membre';
+export function nativeTopbar({search,refresh,notifications,tools,logout}){
+ const mode=document.documentElement.dataset.theme||'light';
+ const theme=actionMenu([['system','Système','computer'],['light','Clair','sun'],['dark','Sombre','moon']]
+   .map(([value,label,icon])=>({label,icon,selected:state.appearance.mode===value,run:()=>setAppearance({mode:value})})),
+   {label:'Apparence',iconName:mode==='light'?'sun':'moon'});
+ const name=`${state.user?.firstName||state.user?.first_name||''} ${state.user?.lastName||state.user?.last_name||''}`.trim()||state.user?.email||'Membre';
  const inspector=iconButton('inspector','Inspecteur et parcours de la page',async()=>{const{openWorkflowCenter}=await import('./workflows.js');await openWorkflowCenter();});
  const back=iconButton('ChevronDown','Retour',goBack),forward=iconButton('ChevronDown','Suivant',goForward);back.classList.add('sq-history-back');forward.classList.add('sq-history-forward');back.disabled=navigationIndex===0;forward.disabled=navigationIndex>=navigationLength;
  const profile=actionMenu([{label:'Mon profil',icon:'user',group:'Compte',run:()=>setRoute('profile')},{label:'Paramètres',icon:'settings',group:'Compte',run:()=>setRoute('settings')},{label:'Déconnexion',icon:'logout',group:'Session',run:logout}],{label:'Options du profil',iconName:'user'});profile.classList.add('top-profile');profile.replaceChildren(profileAvatar(state.user,{size:28,ariaHidden:true}));
  const create=createMenu();create.classList.add('sq-top-create');create.replaceChildren(icon('Plus4',17));
- const current=SECTIONS[state.route.section]?.subpages?.find(p=>p.id===state.route.subpage)?.title||SECTIONS[state.route.section]?.title||'Accueil';
+ const section=SECTIONS[state.route.section];
+ const page=section?.subpages?.find(p=>p.id===state.route.subpage)?.title;
+ const current=page&&page!==section.title?`${section.title} / ${page}`:section?.title||'Accueil';
+ const mobileBrand=h('button',{class:'sq-phone-brand',type:'button','aria-label':'Ouvrir la navigation',
+   'aria-expanded':String(state.sidebarOpen),onClick:()=>setState({sidebarOpen:!state.sidebarOpen})},
+   h('img',{src:'/assets/squaredgroup-logo.png',width:30,height:30,alt:''}),h('span',{text:'Workspace'}));
+ const phoneCreate=createMenu();
+ phoneCreate.replaceChildren(icon('Plus4',17));
+ const phone=h('div',{class:'sq-phone-topbar'},mobileBrand,iconButton('search','Rechercher',search),
+   notifications(),phoneCreate,iconButton('More','Outils de l’espace',tools));
  return h('header',{class:'topbar'},h('div',{class:'sq-topbar-leading'},iconButton('SidebarLeft','Déplier ou replier la barre latérale',()=>setState({sidebarOpen:!state.sidebarOpen,desktopSidebarCollapsed:!state.desktopSidebarCollapsed})),h('div',{class:'sq-history'},back,forward),h('div',{class:'native-greeting'},h('span',{'aria-hidden':'true',text:'👋'}),h('strong',{class:'sq-greeting-full',text:`Bonjour, ${name}`}),h('strong',{class:'sq-greeting-short',text:state.user?.firstName||'Bonjour'}))),
  h('div',{class:'sq-home-search'},iconButton('Home','Revenir à l’accueil',()=>setRoute('home')),h('button',{class:'native-global-search',type:'button','aria-label':'Rechercher dans Workspace',onClick:search},icon('search',17),h('span',{text:current}),h('kbd',{text:'⌘ K'}))),
- h('div',{class:'top-actions'},iconButton('UpdateRight','Synchroniser',e=>refresh(e.currentTarget)),inspector,iconButton('settings','Paramètres',()=>setRoute('settings')),theme,iconButton('document','Documentation',()=>setRoute('documentation')),iconButton('HelpSign','Aide et support',()=>setRoute('support')),notifications(),profile,create));
+ h('div',{class:'top-actions'},iconButton('UpdateRight','Synchroniser',e=>refresh(e.currentTarget)),inspector,iconButton('settings','Paramètres',()=>setRoute('settings')),theme,iconButton('document','Documentation',()=>setRoute('documentation')),iconButton('HelpSign','Aide et support',()=>setRoute('support')),notifications(),profile,create),phone);
 }
 export function unifiedNavigation(){
  if(state.route.section==='home')return h('nav',{class:'sq-unified-tabs',hidden:true});
  const area=NAV_AREAS.find(a=>a.sections.includes(state.route.section));if(!area)return h('nav',{class:'sq-unified-tabs'});const sections=area.sections.filter(s=>canAccessSection(s,state.user)),strip=h('div',{class:'sq-tab-strip'}),bar=h('nav',{class:'sq-unified-tabs','aria-label':area.title});if(!sections.length)return bar;
- for(const section of sections){const active=section===state.route.section;strip.append(h('button',{type:'button',class:'sq-tab '+(active?'active':''),'aria-current':active?'page':null,onClick:()=>setRoute(section)},icon(section,14),h('span',{text:SECTIONS[section].title})));}
- const pages=navigationPages(state.route.section);if(pages.length&&!SECTIONS[state.route.section].internalNavigation){strip.append(h('span',{class:'sq-tab-divider','aria-hidden':'true'}));for(const [index,page]of pages.entries()){const active=state.route.subpage===page.id||!state.route.subpage&&index===0;strip.append(h('button',{type:'button',class:'sq-tab sq-subtab '+(active?'active':''),'aria-current':active?'page':null,onClick:()=>setRoute(state.route.section,page.id)},icon(page.icon||state.route.section,14),h('span',{text:page.title})));}}
- bar.append(strip);return bar;
+ const currentSection=state.route.section;
+ const metadata=SECTIONS[currentSection];
+ const pages=metadata.internalNavigation?[]:navigationPages(currentSection);
+ if(sections.length===1&&pages.length<2)return bar;
+ if(sections.length>1){
+  for(const section of sections){
+   const active=section===currentSection;
+   strip.append(h('button',{type:'button',class:'sq-tab '+(active?'active':''),'aria-current':active?'location':null,
+     onClick:()=>setRoute(section)},icon(section,14,active),h('span',{text:SECTIONS[section].title})));
+  }
+ }
+ if(pages.length){
+  if(sections.length>1)strip.append(h('span',{class:'sq-tab-divider','aria-hidden':'true'}));
+  for(const [index,page] of pages.entries()){
+   const active=state.route.subpage===page.id||!state.route.subpage&&index===0;
+   strip.append(h('button',{type:'button',class:'sq-tab sq-subtab '+(active?'active':''),'aria-current':active?'page':null,
+     onClick:()=>setRoute(currentSection,page.id)},icon(page.icon||currentSection,14,active),h('span',{text:page.title})));
+  }
+ }
+ const currentPage=pages.find(page=>page.id===state.route.subpage)||pages[0];
+ const mobile=actionMenu([
+  ...(sections.length>1?sections.map(section=>({label:SECTIONS[section].title,icon:section,group:'Modules',selected:section===currentSection,run:()=>setRoute(section)})):[]),
+  ...pages.map(page=>({label:page.title,icon:page.icon,group:'Rubriques',selected:page===currentPage,run:()=>setRoute(currentSection,page.id)}))
+ ],{label:'Choisir un module ou une rubrique',iconName:currentSection,text:metadata.title});
+ mobile.classList.add('sq-phone-navigation');
+ if(currentPage&&currentPage.title!==metadata.title)mobile.append(h('small',{text:currentPage.title}));
+ mobile.append(icon('ChevronDown',13));
+ bar.append(strip,mobile);return bar;
 }
 
 export function folderSidebar(){

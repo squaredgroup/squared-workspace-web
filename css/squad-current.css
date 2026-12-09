@@ -11,11 +11,6 @@
 .workspace .sq-unified-tabs[hidden]{display:none}
 .workspace .main{position:relative}
 .squad-sidebar-resize{display:none}
-@media(min-width:1001px){
- .workspace:not(.sq-sidebar-collapsed){grid-template-columns:var(--squad-sidebar-width,236px) minmax(0,1fr)}
- .workspace:not(.sq-sidebar-collapsed) .squad-sidebar-resize{display:block;position:absolute;z-index:5;inset:0 auto 0 -4px;width:9px;cursor:col-resize;touch-action:none}
- .squad-sidebar-resize:is(:hover,:focus-visible){background:color-mix(in srgb,var(--sq-text) 14%,transparent);outline:none}
-}
 .workspace .content:has(>.squad-home){padding:0}
 .squad-home{position:relative;min-height:100%;isolation:isolate;display:grid;align-items:start;padding:30px clamp(14px,4vw,36px);color:var(--sq-text);background:var(--sq-surface)}
 .squad-home.is-welcome{align-items:center}
@@ -110,8 +105,6 @@
  .squad-auth .auth-panel{padding:15px;gap:8px}
  .squad-auth .auth-panel>.squad-galet{width:105px;height:105px}
 }
-.squad-notification-panel{width:min(580px,calc(100vw - 24px))!important}
-.squad-notification-panel .squad-notification-header h1{visibility:hidden}
 .squad-home-send>.icon{transform:rotate(-45deg)}
 .squad-collaboration-print{page:squad-dossier}
 @page squad-dossier{size:A4;margin:12mm}

@@ -5,6 +5,34 @@
   "verificationMode": "source-inspection-and-compilation-only",
   "sourceCoverage": [
     {
+      "area": "Composants et présentation de Squad",
+      "native": [
+        "App/WorkspaceShellView.swift",
+        "App/WorkspaceTopBar.swift",
+        "App/WorkspaceMobileTabBar.swift",
+        "App/WorkspaceDestinationView.swift",
+        "Core/DesignSystem/WorkspaceTheme.swift",
+        "Core/DesignSystem/WorkspaceSurfaceComponents.swift",
+        "Shared/Layout/WorkspacePageComponents.swift",
+        "Shared/DataPresentation/WorkspaceTableControls.swift",
+        "Features/Notifications/WorkspaceNotificationsPanel.swift",
+        "Features/Messages/MessagesComposer.swift",
+        "Features/Enterprise/WorkspaceHRLanding.swift",
+        "Features/People/PeopleView.swift"
+      ],
+      "web": [
+        "css/native-layout.css",
+        "js/ui.js",
+        "js/native/shell.js",
+        "js/native/components.js",
+        "js/native/human-resources.js",
+        "js/modules/collaboration.js",
+        "js/modules/messages.js",
+        "js/modules/notifications.js"
+      ],
+      "changes": "En-têtes compacts, palette adaptative, bordures et surfaces, contrôles et tableaux, menu des rubriques sur iPhone, panneaux de notifications et de collaboration, annuaire RH et messagerie. Le réglage Système suit le thème de l’appareil."
+    },
+    {
       "area": "Shell et design",
       "native": [
         "App/WorkspaceSidebar.swift",
