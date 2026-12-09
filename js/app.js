@@ -1,3 +1,5 @@
+import { galet } from './native/galet.js';
+import { storage } from './storage.js';
 import { createMenu,areaBranch, toolsSection, nativeTopbar, unifiedNavigation, folderSidebar } from "./native/shell.js";
 import { focusTabs, focusHeader, renderSpaces } from "./focus-navigation.js";
 import { configureMobile, openTools } from "./mobile.js";
@@ -12,19 +14,19 @@ import { refreshSession,loadMe,loadWorkspace,loadDomainCatalog,loadSettings,logo
 import { renderAuth } from "./modules/auth.js";
 import { actionMenu } from "./native/components.js";
 import { activeUnreadNotifications } from "./native/dashboard-projection.js";
-import { h,icon,iconButton,emptyState,skeletonPage,toast,errorMessage,relativeDate,modal,announce,profileAvatar,roleLabel } from "./ui.js";
+import { h,button,icon,iconButton,emptyState,skeletonPage,toast,errorMessage,relativeDate,modal,announce,profileAvatar,roleLabel } from "./ui.js";
 
 let refs={};let renderGeneration=0;let realtimeRefreshTimer=null;let uiReady=false;let uiSignature="";let swRegistration=null;let navigationPrefix=false;
 const app=document.querySelector("#app");
 
-function accessibleSections(){return Object.keys(SECTIONS).filter(key=>canAccessSection(key,state.user))}
-function safeRoute(){
-  const accessible=accessibleSections();
-  if(!accessible.includes(state.route.section)){setRoute(accessible.includes("dashboard")?"dashboard":accessible[0]||"profile");return false}
-  const section=SECTIONS[state.route.section];
-  if(state.route.subpage&&section?.subpages&&![...section.subpages,...(LEGACY_SUBPAGES[state.route.section]||[])].some(p=>p.id===state.route.subpage&&canAccessSubpage(p,state.user))){setRoute(state.route.section,section.subpages.find(p=>canAccessSubpage(p,state.user))?.id||"");return false}
-  return true;
+function routeAvailable({section,subpage}){
+  if (!canAccessSection(section,state.user)) return false;
+  const pages = SECTIONS[section]?.subpages;
+  if (!subpage || !pages) return true;
+  const page = pages.find(item => item.id === subpage) ?? LEGACY_SUBPAGES[section]?.find(item => item.id === subpage);
+  return Boolean(page && canAccessSubpage(page,state.user));
 }
+
 function displayName(user){return `${user?.firstName||user?.first_name||""} ${user?.lastName||user?.last_name||""}`.trim()||user?.email||"Membre"}
 function navigationAreaItem(area){ return areaBranch(area); }
 function sidebarShortcut(label,section,iconName,subpage=""){
@@ -32,7 +34,7 @@ function sidebarShortcut(label,section,iconName,subpage=""){
   return h("button",{class:"sidebar-shortcut",type:"button","aria-label":`Ouvrir ${label}`,onClick:()=>setRoute(section,subpage)},icon(iconName,15),h("span",{text:label}));
 }
 function sidebarTeam(){
-  if(!canAccessSection("team",state.user))return null;
+  if(!routeAvailable({section:"team",subpage:"members"}))return null;
   const members=(state.workspace?.team||[]).filter(Boolean).slice(0,4);
   if(!members.length)return null;
   return h("section",{class:"sidebar-team","aria-label":"Mon équipe"},
@@ -50,8 +52,8 @@ function sidebar(){
     sidebarTeam(), toolsSection()
   );
   return h("aside",{class:"sidebar"},
-    h("div",{class:"brand"},h("img",{class:"brand-logo",src:"/assets/squaredgroup-logo.png",alt:"Squared Group",width:36,height:36,decoding:"async"}),h("div",{class:"brand-copy"},h("strong",{text:"Squared Workspace"}),h("span",{class:"brand-version",text:"v1.1.0"}))),
-    h("div",{class:`sidebar-quick-actions ${canCreate?"":"no-create"}`},canCreate?newButton:null,h("button",{class:"sidebar-quick-icon",type:"button","aria-label":"Rechercher dans Workspace",onClick:openCommand},icon("search",15)),notificationButton("Ouvrir les notifications"),h("button",{class:"sidebar-quick-icon",type:"button","aria-label":"Synchroniser le Workspace",onClick:event=>refreshWorkspace(event.currentTarget)},icon("UpdateRight",15))),
+    h("div",{class:"brand"},galet(43,{decorative:true}),h("div",{class:"brand-copy"},h("strong",{text:"Squad"}),h("span",{class:"brand-version",text:"Workspace Web"}))),
+    h("div",{class:`sidebar-quick-actions ${canCreate?"":"no-create"}`},canCreate?newButton:null,h("button",{class:"sidebar-quick-icon",type:"button","aria-label":"Rechercher dans Workspace",onClick:openCommand},icon("search",15)),notificationButton("Ouvrir les notifications")),
     nav,
     h("div",{class:"sidebar-footer"},h("div",{class:"account-card"},h("button",{class:"account-profile",type:"button",onClick:()=>setRoute("profile")},profileAvatar(u,{className:"avatar",size:40,ariaHidden:true}),h("div",{class:"account-meta"},h("strong",{text:displayName(u)}),h("span",{text:u?.email||roleLabel(u?.role)}))),actionMenu([{label:"Mon profil",icon:"user",group:"Compte",run:()=>setRoute("profile")},{label:"Paramètres",icon:"settings",group:"Compte",run:()=>setRoute("settings")},{label:"Déconnexion",icon:"logout",group:"Session",run:()=>logout()}],{label:"Options du profil",iconName:"More"})))
   );
@@ -73,15 +75,76 @@ async function refreshWorkspace(button){
   catch(error){toast(errorMessage(error),"error",6000)}
   finally{setState({loading:false});if(button.isConnected){button.disabled=false;button.removeAttribute("aria-busy")}}
 }
-function topbar(){ return nativeTopbar({search:openCommand,refresh:refreshWorkspace,notifications:notificationButton,logout:async()=>{await logout()}}); }
+function topbar(){
+  const showNotifications=()=>{
+    const control=notificationButton();
+    const open=control.cloneNode(true);
+    open.addEventListener('click',async()=>{
+      const content=h('div',{class:'stack'},skeletonPage());
+      const actor=state.user?.id, route=state.route;
+      let unsubscribe;
+      const {close}=modal({title:'Notifications',content,wide:true,className:'squad-notification-panel',onClose:()=>unsubscribe?.()});
+      unsubscribe=subscribe(()=>{if(actor!==state.user?.id||route!==state.route)close();});
+      try {
+        const {renderNotifications}=await import('./modules/notifications.js');
+        const page=await renderNotifications();
+        if(content.isConnected&&state.user?.id===actor)content.replaceChildren(page);
+      } catch(error) {
+        if(content.isConnected)content.replaceChildren(emptyState('Notifications indisponibles',errorMessage(error),'warning'));
+      }
+    });
+    return open;
+  };
+  return nativeTopbar({search:openCommand,refresh:refreshWorkspace,notifications:showNotifications,logout:async()=>{await logout()}});
+}
 function moduleTabs(){ return unifiedNavigation(); }
 function subnav(){ return null; }
+const sidebarSettings = storage('local');
+const clampSidebar = width => Math.max(208, Math.min(390, Math.round(width)));
+function sidebarWidth() {
+  const preferred = Number(sidebarSettings.get('squad.sidebar.width'));
+  return preferred ? clampSidebar(preferred) : 236;
+}
+function sidebarResizeHandle() {
+  const handle = h('div', { class: 'squad-sidebar-resize', role: 'separator', tabindex: '0',
+    'aria-label': 'Redimensionner la barre latérale', 'aria-orientation': 'vertical',
+    'aria-valuemin': '208', 'aria-valuemax': '390', 'aria-valuenow': String(sidebarWidth()) });
+  const apply = width => {
+    const next = clampSidebar(width);
+    handle.closest('.workspace')?.style.setProperty('--squad-sidebar-width', next + 'px');
+    handle.setAttribute('aria-valuenow', next);
+    return next;
+  };
+  handle.addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    let width = Number(handle.getAttribute('aria-valuenow'));
+    if (event.key === 'Home') width = 208;
+    else if (event.key === 'End') width = 390;
+    else width += event.key === 'ArrowLeft' ? -12 : 12;
+    sidebarSettings.set('squad.sidebar.width', String(apply(width)));
+  });
+  let drag = null;
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    drag = { start: event.clientX, width: Number(handle.getAttribute('aria-valuenow')) };
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (drag && handle.hasPointerCapture(event.pointerId)) apply(drag.width + event.clientX - drag.start);
+  });
+  handle.addEventListener('lostpointercapture', () => {
+    if (drag) sidebarSettings.set('squad.sidebar.width', handle.getAttribute('aria-valuenow'));
+    drag = null;
+  });
+  return handle;
+}
 function buildShell(){
-  if(!safeRoute())return;
   app.replaceChildren();
   const content=h("main",{id:"workspace-main",class:"content",tabindex:"-1","aria-busy":"true"},skeletonPage());
-  const main=h("div",{class:"main"},topbar(),moduleTabs(),state.online?null:h("div",{class:"network-banner"},icon("warning",15),h("span",{text:"Connexion interrompue. Les données affichées restent visibles ; aucune action n’est envoyée automatiquement."})),content);
+  const main=h("div",{class:"main"},sidebarResizeHandle(),topbar(),moduleTabs(),state.online?null:h("div",{class:"network-banner"},icon("warning",15),h("span",{text:"Connexion interrompue. Les données affichées restent visibles ; aucune action n’est envoyée automatiquement."})),content);
   const shell=h("div",{class:`workspace ${state.sidebarOpen?"sidebar-open":""} ${state.desktopSidebarCollapsed?"sq-sidebar-collapsed":""}`},sidebar(),h("button",{class:"sidebar-backdrop",type:"button","aria-label":"Fermer le menu",onClick:()=>setState({sidebarOpen:false})}),main,mobileTabs());
+  shell.style.setProperty("--squad-sidebar-width", sidebarWidth() + "px");
   app.append(shell);refs={shell,content,main};renderCurrent();
 }
 function refreshChrome(){
@@ -126,7 +189,7 @@ async function sectionPage(section,subpage){
 }
 let renderedRouteKey="";
 async function renderCurrent({focus=true}={}){
-  if(!refs.content||!safeRoute())return;
+  if(!refs.content)return;
   if(renderedRouteKey&&refs.content.getAttribute("aria-busy")!=="true")viewContext("scroll:"+renderedRouteKey).y=refs.content.scrollTop;
   const route={...state.route},key=JSON.stringify(route),generation=++renderGeneration;
   const returnY=viewContext("scroll:"+key,{y:0}).y;
@@ -135,7 +198,9 @@ async function renderCurrent({focus=true}={}){
   // Navigation to a different page still gets an explicit loading state.
   if(focus||renderedRouteKey!==key||!refs.content.children.length)refs.content.replaceChildren(skeletonPage());
   try{
-    const page=await sectionPage(route.section,route.subpage);
+    const page=routeAvailable(route)?await sectionPage(route.section,route.subpage):
+      h('div',{class:'sq-pane stack'},emptyState('Page indisponible','Cette page a changé ou elle n’est plus accessible avec vos droits.','shield'),
+        button('Retour à l’accueil',{kind:'primary',iconName:'Home',onClick:()=>setRoute('home')}));
     if(generation!==renderGeneration||!refs.content)return;
     const apply=()=>{
       refs.content.replaceChildren(page);
@@ -180,14 +245,14 @@ function stopRealtime(){clearTimeout(realtimeReconnectTimer);clearTimeout(realti
 async function refreshRealtimeView(type){
   if(type!=="personal_planning.changed"&&type!=="mail.changed")await loadWorkspace();
   if(state.route.section==="messages")window.dispatchEvent(new Event("sq:messages-refresh"));
-  else await renderCurrent({focus:false});
+  else if(state.route.section!=="home"||!document.activeElement?.closest(".squad-home-form"))await renderCurrent({focus:false});
 }
 function connectRealtime(){
   if(!uiReady||!state.accessToken||!state.online)return;stopRealtime();const wsURL=realtimeURL();wsURL.searchParams.set("accessToken",state.accessToken);
   try{
     const socket=new WebSocket(wsURL);state.realtime=socket;
     socket.addEventListener("open",()=>{reconnectDelay=1000;refreshChrome()});
-    socket.addEventListener("message",event=>{if(socket!==state.realtime)return;let message;try{message=JSON.parse(event.data)}catch{return}const type=message.type;if(type==="communication.changed"&&!(["messages","dashboard","today","notifications","activity","support"].includes(state.route.section)))return;clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=setTimeout(async()=>{if(socket!==state.realtime)return;try{await refreshRealtimeView(type)}catch{}},type==="connected"?0:180)});
+    socket.addEventListener("message",event=>{if(socket!==state.realtime)return;let message;try{message=JSON.parse(event.data)}catch{return}const type=message.type;if(type==="communication.changed"&&!(["messages","home","dashboard","today","notifications","activity","support"].includes(state.route.section)))return;clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=setTimeout(async()=>{if(socket!==state.realtime)return;try{await refreshRealtimeView(type)}catch{}},type==="connected"?0:180)});
     socket.addEventListener("close",()=>{if(socket!==state.realtime)return;state.realtime=null;if(uiReady&&state.accessToken&&state.online){realtimeReconnectTimer=setTimeout(connectRealtime,reconnectDelay);reconnectDelay=Math.min(30000,reconnectDelay*2)}});
   }catch{}
 }
@@ -199,7 +264,22 @@ async function authenticated(){
 }
 function resetInterface(reason=""){renderedRouteKey="";uiReady=false;uiSignature="";renderGeneration++;refs={};stopRealtime();document.querySelector("#portal-root")?.replaceChildren();document.querySelectorAll(".overlay").forEach(node=>node.remove());document.querySelector(".toast-stack")?.replaceChildren();if(app)app.inert=false;renderAuth(authenticated,{message:reason==="expired"?"Votre session a expiré. Reconnectez-vous.":""})}
 window.addEventListener("sq:session-ended",event=>resetInterface(event.detail?.reason));window.addEventListener("offline",stopRealtime);window.addEventListener("online",()=>{if(uiReady)connectRealtime()});
-async function bootstrap(){if(await ensureLatestRelease())return;registerServiceWorker();const restoring=!authContext.action&&hasStoredSession();renderAuth(authenticated,{restoring});if(!restoring)return;try{await refreshSession();await authenticated()}catch(error){if(error.name!=="AbortError")renderAuth(authenticated,{message:errorMessage(error)})}}
+async function restoreWorkspace() {
+  renderAuth(authenticated,{restoring:true});
+  try { await refreshSession(); await authenticated(); }
+  catch(error) {
+    if(error.name==="AbortError")return;
+    if(hasStoredSession()&&![401,403].includes(error.status)) {
+      renderAuth(authenticated,{retry:restoreWorkspace,message:"Impossible de vérifier la session. Réessayez lorsque la connexion revient."});
+    } else renderAuth(authenticated,{message:errorMessage(error)});
+  }
+}
+async function bootstrap(){
+  if(await ensureLatestRelease())return;
+  registerServiceWorker();
+  if(!authContext.action&&hasStoredSession())await restoreWorkspace();
+  else renderAuth(authenticated);
+}
 window.addEventListener("keydown",event=>{
   const editing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")||document.activeElement?.isContentEditable;
   if(((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="k")||(!editing&&event.key==="/")){event.preventDefault();openCommand()}
@@ -220,3 +300,5 @@ matchMedia("(max-width: 880px)").addEventListener("change",()=>{if(uiReady){refr
 bootstrap().catch(error=>{resetInterface();toast(errorMessage(error),"error")});
 
 window.addEventListener("sq:refresh",()=>{void refreshWorkspace(document.createElement("button"));});
+
+window.addEventListener("sq:view-refresh",()=>{void renderCurrent({focus:false})});

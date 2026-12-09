@@ -181,7 +181,7 @@ async function loadCollections(jobs,limit=4){
 }
 export async function renderDataSection(sectionKey,subpage=""){
   const section=SECTIONS[sectionKey],root=h("div");
-  root.append(pageHeader({eyebrow:section?.group||"Workspace",title:section?.title||pretty(sectionKey),subtitle:subpageDescription(sectionKey,subpage)}),skeletonPage());
+  root.append(pageHeader({eyebrow:section?.group||"Workspace",title:section?.subpages?.find(page=>page.id===subpage)?.title||section?.title||pretty(sectionKey),subtitle:subpageDescription(sectionKey,subpage)}),skeletonPage());
   try{
     if(!state.workspace)await loadWorkspace();
     if(!state.domainCatalog)await loadDomainCatalog().catch(()=>null);

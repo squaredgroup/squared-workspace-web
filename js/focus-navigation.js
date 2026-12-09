@@ -11,7 +11,7 @@ ICONS.spaces="Grid";
 const allowed=key=>canAccessSection(key,state.user);
 const go=key=>setRoute(key,SECTIONS[key]?.subpages?.find(p=>canAccessSubpage(p,state.user))?.id||"");
 export function focusTabs(){
-  const entries=[{key:"dashboard",title:"Accueil",active:["dashboard","today"]},{key:"projects",title:"Projets",active:["projects","missions","validations","deliverables"]},{key:"tasks",title:"Tâches",active:["tasks","planning"]},{key:"messages",title:"Messages",active:["messages","mailbox","notifications"]},{key:"spaces",title:"Plus",active:[]}].filter(item=>allowed(item.key));
+  const entries=[{key:"home",title:"Accueil",active:["home","dashboard","today"]},{key:"projects",title:"Projets",active:["projects","missions","validations","deliverables"]},{key:"tasks",title:"Tâches",active:["tasks","planning"]},{key:"messages",title:"Messages",active:["messages","mailbox","notifications"]},{key:"spaces",title:"Plus",active:[]}].filter(item=>allowed(item.key));
   const matched=entries.find(item=>item.active.includes(state.route.section));
   return h("nav",{class:"mobile-tabs focus-tabs","aria-label":"Navigation mobile"},...entries.map(item=>{
     const active=item===matched||(!matched&&item.key==="spaces");
@@ -20,7 +20,7 @@ export function focusTabs(){
 }
 export function focusHeader({search,tools,refresh}){
   const route=state.route.section;
-  const title=route==="dashboard"?"Accueil":route==="notifications"?"À traiter":SECTIONS[route]?.title||"Workspace";
+  const title=route==="home"?"Accueil":route==="notifications"?"À traiter":SECTIONS[route]?.title||"Workspace";
   const head=h("header",{class:"topbar focus-topbar"},h("div",{class:"breadcrumbs"},h("span",{class:"breadcrumb-line",text:state.workspace?.workspace?.name||"Squared Workspace"}),h("div",{class:"top-title",text:title})),h("div",{class:"top-actions"},iconButton("search","Recherche",search)));
   const actions=head.querySelector(".top-actions");
   const account=h("button",{type:"button",class:"icon-button focus-account","aria-label":"Mon compte",onClick:()=>go("profile")},profileAvatar(state.user,{size:32,ariaHidden:true}));

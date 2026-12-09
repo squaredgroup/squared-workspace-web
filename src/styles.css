@@ -17,6 +17,7 @@
 @import "../css/native-fidelity.css";
 @import "../css/native-sync.css";
 @import "../css/operations.css";
+@import "../css/squad-current.css";
 
 @source "../index.html";
 @source "../js/**/*.js";

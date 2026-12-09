@@ -5,10 +5,10 @@ const tab=storage("session");
 const listeners = new Set();
 const initialRoute = () => {
   const [raw, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
-  const [section = "dashboard", subpage = ""] = raw.split("/");
+  const [section = "home", subpage = ""] = raw.split("/");
   let decoded=""; try { decoded=decodeURIComponent(subpage || ""); } catch { /* malformed URL */ }
   const item = new URLSearchParams(query).get("item");
-  return { section: section || "dashboard", subpage: decoded, ...(item ? {item} : {}) };
+  return { section: section || "home", subpage: decoded, ...(item ? {item} : {}) };
 };
 
 export const state = {

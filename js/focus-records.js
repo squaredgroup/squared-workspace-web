@@ -126,7 +126,7 @@ export function editRecord(domain,record=null,reload=async()=>{},defaults={}) {
       await media.save(savedRecord.id);
       await attachments?.save(savedRecord.id);
       dirty=false;busy=false;close();toast(editing?"Modifications enregistrées":"Élément créé");
-      try{await loadWorkspace();await reload();}catch{toast("Enregistrement confirmé. Actualisez la liste lorsque le réseau revient.","error");}
+      try{await loadWorkspace();await reload(savedRecord);}catch{toast("Enregistrement confirmé. Actualisez la liste lorsque le réseau revient.","error");}
     }catch(e){if(state.user?.id===person){error.hidden=false;error.textContent=errorMessage(e);}}
     finally{busy=false;}
   };
