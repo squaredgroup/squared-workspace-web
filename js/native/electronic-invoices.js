@@ -1,3 +1,4 @@
+import { platformApplication } from './platform-application.js';
 import { state, setRoute } from '../store.js';
 import { listSpecialized, uploadFile, saveSpecialized } from '../api.js';
 import { h, field, select, input, button, pageHeader, modal, toast, emptyState, errorMessage, formatDate } from '../ui.js';
@@ -354,11 +355,7 @@ export function renderQualification() {
       button('Ouvrir la boîte des factures reçues', { iconName: 'ArrowRight', kind: 'primary', onClick: () => setRoute('finance', 'incoming-electronic-invoices') }),
       h('a', { href: 'https://www.impots.gouv.fr/professionnel/questions/partir-de-quand-suis-je-concerne-par-la-reforme-de-la-facturation', target: '_blank', rel: 'noopener', text: 'Vérifier mon calendrier de facturation électronique' })),
     section('Qualification PPF', status, check),
-    section('Préparer l’immatriculation de Squared',
-      h('ol', {}, ...['Dossier de candidature et preuves de sécurité', 'Qualification de l’annuaire et interopérabilité',
-        'Accusés de réception et décision d’immatriculation'].map(text => h('li', { text }))),
-      h('a', { href: 'https://www.impots.gouv.fr/je-consulte-la-liste-des-plateformes-agreees', target: '_blank',
-        rel: 'noopener', text: 'Consulter la liste des plateformes et les conditions d’immatriculation' })));
+    platformApplication());
 }
 
 export async function openTransmissionReceipt(id) {
