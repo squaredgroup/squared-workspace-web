@@ -160,7 +160,7 @@ async function aftercare() {
 async function offline() {
     const root = stack(), vault = new LocalVault(), list = stack(), feedbackNode = stack(), docs = rows('documents').filter(d => d.storageKey);
     const project = select('', choices(rows('projects'), 'Tous les projets'));
-    const table = stack();
+    const table = stack(), projectNote = stack();
     const actor = scope();
     let copying = false;
     const fingerprint = d => [d.storageKey, d.modifiedAt, d.byteCount].join(':');
@@ -207,10 +207,17 @@ async function offline() {
         dataTable({ rows: filtered, name: 'offline-choices', columns: [{ id: 'title', label: 'Document' }, { id: 'byteCount', label: 'Octets' }],
             selectionActions: selected => [{ label: 'Conserver ' + selected.length + ' copie(s)', icon: 'download', run: () => prepare(selected) }] })].filter(Boolean));
     }
-    project.addEventListener('change', drawTable);
+    project.addEventListener('change', async () => {
+        drawTable();
+        projectNote.replaceChildren();
+        const id = project.value;
+        if (!id || !hasAny('manageDocuments')) return;
+        const { offlineProjectNote } = await import('./offline-project-note.js');
+        if (scope() === actor && id === project.value && root.isConnected) projectNote.append(offlineProjectNote(id));
+    });
     drawTable();
     root.append(notice('Copies choisies et chiffrées pour ce compte, avec une limite de 25 Mo par fichier. Une session déjà chargée permet de les ouvrir pendant une interruption de réseau.'),
-        field('Filtrer par projet', project), table, feedbackNode, h('h2', { text: 'Copies de ce compte' }), list);
+        field('Filtrer par projet', project), projectNote, table, feedbackNode, h('h2', { text: 'Copies de ce compte' }), list);
     await draw();
     return root;
 }

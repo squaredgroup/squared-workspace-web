@@ -168,6 +168,10 @@ async function payroll() {
   }
   reload.addEventListener('click', draw);
   month.addEventListener('change', draw);
+  if (hasAny('manageHR')) root.append(button('Ouvrir la feuille de paie du mois', { iconName: 'document', onClick: async () => {
+    const { openPayrollWorksheet } = await import('./payroll-worksheet.js');
+    return openPayrollWorksheet(month.value);
+  } }));
   root.append(h('p', { class: 'sq-inline-notice', text: 'Le lot contient les variables et leur suivi. La production des bulletins et la transmission de la DSN restent distinctes.' }),
     h('div', { class: 'form-row' }, field('Mois', month), reload), pane);
   await draw();
