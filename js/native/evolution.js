@@ -195,7 +195,10 @@ function operationCenter() {
     return card('Centre des opérations', 'Imports, publications et remises visibles selon vos droits', content);
 }
 export async function gettingStarted() {
-    let document = (await listStudio('view')).filter(d => !d.shared && d.ownerID === state.user.id && d.content?.viewScope === 'workspace-onboarding:v1').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const owner = scope(), userID = state.user.id;
+    let busy = false;
+    let document = (await listStudio('view')).filter(d => !d.shared && d.ownerID === userID && d.content?.viewScope === 'workspace-onboarding:v1').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const feedback = h('div', { role: 'status' });
     const root = stack(pageHeader({ eyebrow: 'Votre espace', title: 'Prise en main', subtitle: 'Un parcours adapté à votre rôle et à vos droits.' })), body = stack(), steps = [['profile', 1, 'Renseigner mon profil', 'profile', ''], ['overview', 2, 'Comprendre mon espace', 'dashboard', '']];
     const add = (id, index, title, section, page = '') => {
         if (canAccessSection(section, state.user))
@@ -204,6 +207,9 @@ export async function gettingStarted() {
     if (String(state.user.role).toUpperCase() === 'CLIENT') {
         add('client', 3, 'Consulter mon dossier client', 'dashboard', 'client-portal');
         add('client-exchanges', 4, 'Contacter l’équipe', 'messages');
+    }
+    else if (String(state.user.role).toUpperCase() === 'PARTNER') {
+        add('partner-mission', 19, 'Retrouver ma mission et ses échanges', 'supplierPortal');
     }
     else {
         add('project', 5, 'Retrouver mon premier projet', 'projects');
@@ -228,29 +234,48 @@ export async function gettingStarted() {
     if (canAccessSection('deliverables', state.user)) add('practice-livraison', 18, 'Exercice · retrouver le bon livrable', 'activity', 'op-review');
     if (hasAny('manageOrganization'))
         add('recovery', 14, 'Préparer une récupération', 'settings', 'operations');
-    const key = index => 'f9232d98-d865-4f77-9c92-' + String(index).padStart(12, '0'), draw = () => {
+    const key = index => 'f9232d98-d865-4f77-9c92-' + String(index).padStart(12, '0');
+    async function mark(index) {
+        if (busy || scope() !== owner) return;
+        busy = true;
+        feedback.textContent = 'Enregistrement de votre progression…';
+        try {
+            const next = document ? clone(document) : blankDoc('view', 'Ma prise en main');
+            if (!document) {
+                const user = state.user;
+                const organization = String(user.organizationID || user.organizationId || user.organization_id).toUpperCase();
+                const seed = 'squared.workspace.onboarding.v1/' + organization + '/' + user.id.toUpperCase();
+                const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed))).slice(0, 16);
+                bytes[6] = (bytes[6] & 15) | 80;
+                bytes[8] = (bytes[8] & 63) | 128;
+                const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+                next.id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+            }
+            if (scope() !== owner) return;
+            next.shared = false;
+            next.content.viewScope = 'workspace-onboarding:v1';
+            if (next.content.values[key(index)]) delete next.content.values[key(index)];
+            else next.content.values[key(index)] = new Date().toISOString();
+            const saved = await saveDoc(next);
+            if (scope() !== owner) return;
+            document = saved;
+            feedback.textContent = '';
+            draw();
+        } catch (error) {
+            if (scope() === owner) feedback.replaceChildren(errorBox(error));
+        } finally { busy = false; }
+    }
+    function draw() {
         const done = steps.filter(([, index]) => document?.content.values[key(index)]).length;
-        body.replaceChildren(notice(done + ' étape(s) confirmée(s) sur ' + steps.length), ...steps.map(([id, index, title, section, page]) => card(title, document?.content.values[key(index)] ? 'Confirmé le ' + formatDate(document.content.values[key(index)]) : 'À examiner', actions(button('Ouvrir', { iconName: 'ArrowRight', onClick: () => setRoute(section, page) }), button(document?.content.values[key(index)] ? 'Rouvrir cette étape' : 'Confirmer cette étape', { iconName: 'check', onClick: async () => {
-                let next = document ? clone(document) : blankDoc('view', 'Ma prise en main');
-                if (!document) {
-                    const user = state.user, seed = 'squared.workspace.onboarding.v1/' + String(user.organizationID || user.organizationId || user.organization_id).toUpperCase() + '/' + user.id.toUpperCase(), bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed))).slice(0, 16);
-                    bytes[6] = (bytes[6] & 15) | 80;
-                    bytes[8] = (bytes[8] & 63) | 128;
-                    const hex = [...bytes].map(v => v.toString(16).padStart(2, '0')).join('');
-                    next.id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
-                }
-                next.shared = false;
-                next.content.viewScope = 'workspace-onboarding:v1';
-                if (next.content.values[key(index)])
-                    delete next.content.values[key(index)];
-                else
-                    next.content.values[key(index)] = new Date().toISOString();
-                document = await saveDoc(next);
-                draw();
-            } })))));
-    };
+        body.replaceChildren(notice(done + ' étape(s) confirmée(s) sur ' + steps.length), ...steps.map(([, index, title, section, page]) => {
+            const confirmed = document?.content.values[key(index)];
+            return card(title, confirmed ? 'Confirmé le ' + formatDate(confirmed) : 'À examiner',
+                actions(button('Ouvrir', { iconName: 'ArrowRight', onClick: () => setRoute(section, page) }),
+                    button(confirmed ? 'Rouvrir cette étape' : 'Confirmer cette étape', { iconName: 'check', onClick: () => mark(index) })));
+        }));
+    }
     draw();
-    root.append(body);
+    root.append(feedback, body);
     return root;
 }
 export async function productConsole(initial = 'overview') {
