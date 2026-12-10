@@ -87,14 +87,57 @@ export function collaborationPreparation(detail) {
   return panel;
 }
 
-export function previewCollaboration(detail, answers) {
-  const print = h('article', { class: 'squad-collaboration-print' },
-    h('header', {}, h('img', { src:'/assets/squaredgroup-logo.png', alt:'', width:35, height:35 }),
-      h('div', {}, h('strong', { text:'Squad' }), h('div', { text:'Squared Group' }))),
-    h('h1', { text: 'Dossier de collaboration' }),
-    h('p', { class: 'squad-paper-meta', text: detail.name + ' · ' + detail.reference + ' · ' + formatDate(detail.receivedAt) }),
-    ...answers.map(({section,question,answer}) => h('section', {}, h('small', { text:section }),
-      h('h2', { text:question }), h('p', { text:answer }))));
-  return modal({ title:'Aperçu A4', wide:true, className:'squad-collaboration-preview', content:print,
-    actions:[{ label:'Imprimer', kind:'primary', icon:'document', onClick:() => window.print() }] });
+const collaborationChoices = new Map([
+  ['Qu’est-ce qui vous amène ?', new Set(['Où avez-vous eu l’occasion d’agir ?', 'Que cherchez-vous chez Squared Group ?'])],
+  ['Qu’aimeriez-vous explorer ?', new Set(['Choisissez de une à trois pistes'])],
+  ['Qu’est-ce qui vous aiderait à tenir dans la durée ?', new Set(['Qu’attendez-vous d’une collaboration ?'])]
+]);
+
+export function previewCollaboration(detail) {
+  const editions = [
+    { value:'working', label:'Version de travail' },
+    { value:'original', label:'Soumission d’origine' }
+  ];
+  const edition = select('working', editions);
+  const paper = h('article', { class:'squad-collaboration-print squad-people-paper', 'aria-label':'Questionnaire de collaboration, format A4' });
+  const corrections = new Map((detail.answerCorrections || []).map(item => [item.index, item]));
+
+  function drawPaper() {
+    const sections = [];
+    detail.answers.forEach((item, index) => {
+      let section = sections.at(-1);
+      if (!section || section.title !== item.section) {
+        section = { title:item.section, rows:[] };
+        sections.push(section);
+      }
+      const correction = edition.value === 'working' ? corrections.get(index) : null;
+      const value = correction?.answer ?? item.answer;
+      const separated = value.split(correction ? '\n' : ' · ');
+      const list = collaborationChoices.get(item.section)?.has(item.question) && separated.length > 1 &&
+        (correction || separated.every(Boolean));
+      section.rows.push(h('div', { class:'squad-people-paper-answer' }, h('h3', { text:item.question }),
+        list ? h('ul', {}, ...separated.filter(Boolean).map(text => h('li', { text }))) : h('p', { text:value.trim() || '—' }),
+        correction ? h('small', { class:'squad-people-paper-attribution',
+          text:`Corrigée par ${correction.actorName ?? 'un membre Squad'} · ${formatDate(correction.createdAt)}` }) : null));
+    });
+    const date = new Date(detail.receivedAt);
+    const received = Number.isNaN(date.valueOf()) ? formatDate(detail.receivedAt, { dateOnly:true }) :
+      new Intl.DateTimeFormat('fr-FR', { dateStyle:'long' }).format(date);
+    paper.replaceChildren(
+      h('header', {}, h('strong', { text:'Squad / Squared Group' }), h('span', { text:editions.find(item => item.value === edition.value).label })),
+      h('h1', { text:'Questionnaire de collaboration' }),
+      h('p', { class:'squad-people-paper-reference', text:detail.reference }),
+      h('div', { class:'squad-people-paper-meta' }, h('strong', { text:detail.name || '—' }),
+        h('span', { text:detail.email || '—' }), h('span', { text:`Reçu le ${received}` })),
+      ...sections.map(section => h('section', {}, h('h2', { text:section.title || 'Autres réponses' }), ...section.rows)),
+      ...(!sections.length ? [h('p', { text:'Aucune réponse enregistrée.' })] : []),
+      h('footer', { text:detail.reference }));
+  }
+
+  edition.addEventListener('change', drawPaper);
+  drawPaper();
+  return modal({ title:'Aperçu A4', wide:true, className:'squad-collaboration-preview',
+    content:h('div', { class:'squad-people-paper-viewer' },
+      h('div', { class:'squad-people-paper-controls' }, field('Version du formulaire', edition)), paper),
+    actions:[{ label:'Imprimer ou enregistrer en PDF…', kind:'primary', icon:'document', onClick:() => window.print() }] });
 }

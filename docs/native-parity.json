@@ -1,5 +1,5 @@
 {
-  "scope": "Synchronisation partielle avec Squad Mac 1.1.50, build 61, le 10 décembre 2026.",
+  "scope": "Synchronisation partielle avec Squad Mac 1.1.51, build 62, le 10 décembre 2026.",
   "webRepository": "squaredgroup/squared-workspace-web",
   "webURL": "https://workspace.app.squaredgroup.studio/",
   "verificationMode": "source-inspection-and-compilation-only",
@@ -15,7 +15,7 @@
         "js/native/evolution.js",
         "js/native/platform-application.js"
       ],
-      "changes": "Filtres des imports et rapprochements, qualification, accès direct à une remise déclarée et recherche dans les opérations visibles. Les métadonnées des reçus sont relues via l’API. Dates et empreintes des justificatifs affichées sur les remises. Suivi privé de candidature, références des pièces, jalons et lecture de la qualification. Lecture locale du XML CII embarqué dans un PDF Factur-X et archivage du PDF d’origine avec le XML et leurs empreintes."
+      "changes": "Filtres des imports et rapprochements, qualification, accès direct à une remise déclarée et recherche dans les opérations visibles. Les métadonnées des reçus sont relues via l’API. Dates et empreintes des justificatifs affichées sur les remises. Suivi privé de candidature avec pièces fiscales, RGPD, protocole sécurisé, audit de conformité et lien direct vers la demande officielle. Lecture locale du XML CII embarqué dans un PDF Factur-X et archivage du PDF d’origine avec le XML et leurs empreintes."
     },
     {
       "area": "Feuille mensuelle de paie",
@@ -27,10 +27,10 @@
         "js/native/payroll-worksheet.js",
         "js/native/dsn-file-review.js"
       ],
-      "changes": "Saisie de montants contrôlés, calculs en centimes, brouillon chiffré local et feuille de travail CSV. Le traitement ne calcule pas les cotisations légales. Précontrôle local d’un fichier DSN existant avec empreinte, compteurs, version et mois."
+      "changes": "Saisie de montants contrôlés, calculs en centimes, brouillon chiffré local et feuille de travail CSV. Précontrôle local d’un fichier DSN existant avec empreinte, compteurs, version et mois déclaré affiché. Détection des mois absents dans une déclaration mensuelle, répétés, invalides ou divergents."
     },
     {
-      "area": "Notes personnelles de projet hors ligne",
+      "area": "Documents et notes personnelles de projet hors ligne",
       "native": [
         "Features/Operations/WorkspaceOperationsContinuity.swift"
       ],
@@ -39,7 +39,7 @@
         "js/native/offline-project-note.js",
         "js/native/offline-vault.js"
       ],
-      "changes": "Préparation, édition et copie chiffrée locale par compte et projet, page personnelle synchronisable, comparaison en cas de version concurrente."
+      "changes": "Préparation, édition et copie chiffrée locale de notes par compte et projet, page personnelle synchronisable, comparaison en cas de version concurrente. Préparation des pièces avec progression, résultats par fichier, reprise des erreurs et nouvelle vérification du document avant l’enregistrement ou l’ouverture."
     },
     {
       "area": "Rapports croisés",
@@ -381,7 +381,7 @@
         "js/native/collaboration-dossier.js",
         "css/squad-current.css"
       ],
-      "changes": "Corrections internes versionnées, notes et créneaux d’entretien, liens vers la mission et le fournisseur, aperçu et impression A4."
+      "changes": "Corrections internes versionnées, notes et créneaux d’entretien, liens vers la mission et le fournisseur. Questionnaire A4 avec choix entre version de travail et soumission d’origine, sections, choix multiples, attribution des corrections et impression ou enregistrement PDF."
     },
     {
       "area": "Suivi métier et demandes Wix",
@@ -428,7 +428,7 @@
     "Rendu sur Mac et notamment dans Safari iPhone, puis parcours authentifiés sur les données et rôles autorisés."
   ],
   "formatVersion": 1,
-  "recordedAt": "2026-12-10T11:30:55.837371+00:00",
+  "recordedAt": "2026-12-10T16:42:36.490949+00:00",
   "nativeRoot": "/Users/squaredgroup/Desktop/Squared Workspace",
   "nativeCommit": "660a0b3bcbb01e6651bca39719a6b8e20c15b2b3",
   "includesUncommittedSources": true,
@@ -604,7 +604,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceActivityTemplatePanel.swift": "03774b32a1325b360dd4ca7a0b4897543ccbc5578a2a96856aed6b8f1f3a0a45",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationFlowGraph.swift": "ba70a87d194d2e106e2eca8e7ddebe2cf5ed84a9f4162bb728b792cb1282faa9",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationWorkflowPanel.swift": "5205575f1577172e0ab0874e0325b2d4978845631f02c1e01e7df5178b7bbd55",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "d0a18a1a65c46211107c054e6ad4c38c6a6057f6871f0ac1bf2fd647d3164de0",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "f88ebd137d95f618cfc4743e5ebdba1d31087b069b06860fc2f5b4e84924f439",
     "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessUnitsView.swift": "28632a8c7e6c99c4f8816fd8d8da475c093a67eecd7f5e94459812da4ce25bbd",
     "SquaredWorkspace/Features/Enterprise/WorkspaceCustomReportBuilder.swift": "f4e1ed98a51f88986484f38b160d876ce5217be8a19692701942e6a7e8a782f8",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModuleView.swift": "b0eab4baadccaf918bdcde0dadf3cca681aae817934243e374c3916e7fcfd8a8",
@@ -612,7 +612,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModulesView.swift": "55a074dcf64ead5376c1550c7f776181893c3cb2d298a26f3712a9ddd4c03f92",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseRecordComponents.swift": "7f0f555c53763fdfe595879524162c0ec042a1d9f1a9963b18e010a8f731d675",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseTable.swift": "97b2dfd1bcc4f0e899e293bd304398483afe07226fed0506e4c105d661485147",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "2bfe935a6ffe75ca42a3c6e3a7e2ec3680d8c333d3d87ceaa8a9cc698031b974",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "8d50141f2a0ab57ecd8d838989a834dd4d2c1e1ec6a1f0dfe60e106504a1c256",
     "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceWorkflowPanel.swift": "b72c8fd456fbd5e291eca3653a6f06b03019cf14ff6bd617d61e95064882cc2d",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingModel.swift": "a814654ccfffaaaebb06d3bc0379192be8a125de06bc87d6e8e087993936acee",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingView.swift": "5c2dc3b1d8a72d10361022b50f2a597093f65145d369cb7bd7badbe8f07774fb",
@@ -705,7 +705,7 @@
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsAttendance.swift": "410a0334ff20d7129082c36e0861f9c837a694eed04ec77da5c758fce4edd5fd",
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsCatalog.swift": "842b161f185f05688f497735fa3b4b27f6d984e1a7326febc946d7c2c0ac3ab8",
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsCollaboration.swift": "cee4d4d542e0e20eb071aea10cb8d36bd308abe3467a5ccc5e440f43e60c64c8",
-    "SquaredWorkspace/Features/Operations/WorkspaceOperationsContinuity.swift": "406f73a481a29e162fcf94c6105f4fb8de567d6661625708315a172b11971a37",
+    "SquaredWorkspace/Features/Operations/WorkspaceOperationsContinuity.swift": "3ad60ab90709914a68dc5913c0b9af9ce6f664a4c3f98a8698c8bf93b3304bc8",
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsDomains.swift": "2f54e7c4c4ba7f758411dc1bb8f7cdcd4f92ba8c3cec6ce5106188f3857f7a1e",
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsKnowledge.swift": "c4534d0ba03315b959e8ebc97160e7a533b6cc31ed66b0e6d8b9cf29bca1ad92",
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsPresentation.swift": "25d14c8ba2d6ccb959f73afbd521329e647b139d66b44017e77824728bad699f",
@@ -713,7 +713,7 @@
     "SquaredWorkspace/Features/Operations/WorkspaceOperationsWorkspaces.swift": "e0e23971ce825378af49b0ff8824e816dd0ff5a8aa2c064ec5c9e301d2639008",
     "SquaredWorkspace/Features/People/PeopleAssessmentView.swift": "c3aaafa7e5e379ecd3b8baf8fcd2fb47723bcd192f39f0869d3f616545940d8f",
     "SquaredWorkspace/Features/People/PeopleCollaborationActions.swift": "ec8d234900530a47b49cee37f43d79b8fbf90d47f6d21ba959780bf36616e45c",
-    "SquaredWorkspace/Features/People/PeopleCollaborationDocument.swift": "e0f582e482fc39a554933a4740ced5a1a9b8f171013f5b4260df7c0b8a00d49e",
+    "SquaredWorkspace/Features/People/PeopleCollaborationDocument.swift": "c471f1b6d7b7f5bc19632d19e8dc6b28c2b529756a5518e800349bb00065448c",
     "SquaredWorkspace/Features/People/PeopleComponents.swift": "b453f189a17f19029efe64cffa3db84fa0832fcc77246ec4c4e2b18ecbb279ae",
     "SquaredWorkspace/Features/People/PeoplePersonDetailView.swift": "cccd97c62577bce57aa7a78665143c7f4282a659207a9c7c26a56eccd69b1362",
     "SquaredWorkspace/Features/People/PeopleView.swift": "2ae49eec0f9507391f927c553de948cfa270738910cbc02372f5dd702ebee1ca",
@@ -1358,7 +1358,7 @@
     {
       "id": "collaboration-pdf-renderer",
       "state": "platform-adaptation",
-      "detail": "L’aperçu et le rendu imprimé Web utilisent le même document HTML. Le moteur PDF natif et la composition exacte d’une page à l’autre restent distincts."
+      "detail": "L’aperçu et le rendu imprimé Web utilisent le même document HTML. Sur Mac, aperçu, impression et export direct partagent un PDFKit A4. Le navigateur produit le PDF via son dialogue d’impression selon sa propre pagination."
     },
     {
       "id": "remaining-ui-and-runtime-parity",

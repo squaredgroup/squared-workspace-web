@@ -2,13 +2,17 @@ import { actions, button, card, errorBox, field, h, hasAny, input, PrivatePrefer
 
 const milestones = [
     ['identity', 'Identité et mandat', 'Entité candidate, SIREN et représentation légale.'],
+    ['tax', 'Situation fiscale', 'Attestation fiscale récente et justificatifs d’immatriculation de l’entreprise selon sa situation.'],
+    ['privacy', 'Protection des données', 'Documentation RGPD, mesures de sécurité et procédure de réponse aux incidents.'],
     ['iso27001', 'Certification ISO/IEC 27001', 'Attestation valide sur le système de la plateforme.'],
     ['hosting', 'Hébergement et localisation', 'Exploitation dans l’UE, garanties de transfert et qualification de l’hébergeur le cas échéant.'],
-    ['procedure', 'Dossier technique', 'Authentification, annuaire, réception, émission, données de transaction, paiements et incidents.'],
+    ['procedure', 'Dossier technique', 'Authentification, engagement de mise à jour de l’annuaire, réception, émission et délais de transmission des données.'],
+    ['transport', 'Protocole de communication sécurisé', 'Descriptif des échanges, de la sécurité du transport et de la gestion des retours.'],
     ['filing', 'Dépôt auprès de la DGFiP', 'Référence de candidature et retour du service d’immatriculation.'],
     ['ppf', 'Qualification du portail public', 'Accès de qualification et preuves des échanges exigés.'],
     ['interop', 'Interopérabilité avec une plateforme', 'Compte rendu des cas d’émission, de réception, de rejet et de reprise.'],
-    ['registration', 'Décision d’immatriculation', 'Référence et date d’effet de la décision officielle.']
+    ['registration', 'Décision d’immatriculation', 'Référence et date d’effet de la décision officielle.'],
+    ['conformityAudit', 'Audit après immatriculation', 'Rapport de conformité à remettre à la DGFiP dans le délai indiqué par la démarche officielle.']
 ];
 const statuses = [
     { value: 'pending', label: 'À préparer' },
@@ -71,6 +75,8 @@ export function platformApplication() {
     void load();
     return card('Dossier de candidature Squared', 'Suivi personnel synchronisé. Conservez des références de pièces et d’étapes.',
         stack(feedback, rows, actions(save, reload),
-            h('a', { href: 'https://www.impots.gouv.fr/facturation-electronique-et-plateformes-agreees', target: '_blank',
-                rel: 'noopener', text: 'Ouvrir la démarche et ses pièces officielles' })));
+            h('a', { href:'https://demarche.numerique.gouv.fr/commencer/immatpdp', target:'_blank',
+                rel:'noopener', text:'Ouvrir le formulaire d’immatriculation' }),
+            h('a', { href:'https://www.impots.gouv.fr/facturation-electronique-et-plateformes-agreees', target:'_blank',
+                rel:'noopener', text:'Voir la liste des pièces et le guide de la DGFiP' })));
 }

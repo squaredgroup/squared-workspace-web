@@ -158,53 +158,83 @@ async function aftercare() {
     return root;
 }
 async function offline() {
-    const root = stack(), vault = new LocalVault(), list = stack(), feedbackNode = stack(), docs = rows('documents').filter(d => d.storageKey);
+    const root = stack(), vault = new LocalVault(), list = stack(), feedbackNode = stack();
+    const documents = () => rows('documents').filter(d => d.storageKey);
     const project = select('', choices(rows('projects'), 'Tous les projets'));
     const table = stack(), projectNote = stack();
     const actor = scope();
+    const progress = h('p', { role:'status' });
     let copying = false;
     const fingerprint = d => [d.storageKey, d.modifiedAt, d.byteCount].join(':');
     const draw = async () => {
-        list.replaceChildren();
-        for (const entry of (await vault.list()).filter(v => v.id.startsWith('file:'))) {
-            const current = docs.find(d => 'file:' + d.id === entry.id);
-            list.append(card(entry.title, 'Copie du ' + formatDate(entry.savedAt) + ' · expire le ' + formatDate(entry.expiresAt), stack(current && fingerprint(current) !== entry.fingerprint ? notice('Une version plus récente est disponible. Préparez à nouveau cette copie.', 'warning') : null, actions(button('Ouvrir la copie', { iconName: 'search', disabled: !current, onClick: async () => {
-                    if (!rows('documents').some(d => 'file:' + d.id === entry.id))
-                        throw Error('Ce document ne fait plus partie de votre périmètre.');
-                    return openMedia({ blob: new Blob([decodeBytes((await vault.get(entry.id)).bytes)], { type: entry.type }), name: entry.name });
-                } }), button('Retirer la copie locale', { iconName: 'trash', onClick: async () => { await vault.remove(entry.id); await draw(); } })))));
-        }
+        const entries = (await vault.list()).filter(v => v.id.startsWith('file:'));
+        if (scope() !== actor) return;
+        list.replaceChildren(...entries.map(entry => {
+            const current = documents().find(d => 'file:' + d.id === entry.id);
+            const open = async () => {
+                const cached = await vault.get(entry.id);
+                if (scope() !== actor || !root.isConnected) return;
+                if (!documents().some(d => 'file:' + d.id === entry.id))
+                    throw Error('Ce document ne fait plus partie de votre périmètre.');
+                if (!cached) throw Error('Cette copie a expiré ou a été retirée. Préparez de nouveau le document.');
+                return openMedia({ blob:new Blob([decodeBytes(cached.bytes)], { type:cached.type }), name:cached.name });
+            };
+            return card(entry.title, 'Copie du ' + formatDate(entry.savedAt) + ' · expire le ' + formatDate(entry.expiresAt),
+                stack(current && fingerprint(current) !== entry.fingerprint
+                    ? notice('Une version plus récente est disponible. Préparez à nouveau cette copie.', 'warning') : null,
+                actions(button('Ouvrir la copie', { iconName:'search', disabled:!current, onClick:open }),
+                    button('Retirer la copie locale', { iconName:'trash', onClick:async () => { await vault.remove(entry.id); await draw(); } }))));
+        }));
     };
-    const visible = () => docs.filter(doc => !project.value || doc.projectID === project.value || doc.parentId === project.value);
+    const visible = () => documents().filter(doc => !project.value || doc.projectID === project.value || doc.parentId === project.value);
     async function prepare(selected) {
         if (copying) return;
         copying = true;
         project.disabled = true;
+        table.inert = true;
+        list.inert = true;
+        feedbackNode.replaceChildren();
         let count = 0;
-        const failures = [];
+        const failed = [];
         try {
-            for (const doc of selected) {
-                if (scope() !== actor || !root.isConnected) break;
+            for (const [index, doc] of selected.entries()) {
+                if (scope() !== actor || !root.isConnected) return;
+                progress.textContent = `Préparation des copies · ${index + 1} sur ${selected.length}`;
                 try {
                     if (Number(doc.byteCount) > 25 * 1024 * 1024) throw Error('Le fichier dépasse 25 Mo.');
                     const blob = await fileBlob(doc.storageKey);
-                    if (scope() !== actor) break;
                     if (blob.size > 25 * 1024 * 1024) throw Error('Copie trop volumineuse.');
+                    const bytes = encodeBytes(await blob.arrayBuffer());
+                    if (scope() !== actor || !root.isConnected) return;
+                    const current = documents().find(item => item.id === doc.id);
+                    if (!current || fingerprint(current) !== fingerprint(doc))
+                        throw Error('Le document a changé pendant la préparation. Actualisez la sélection.');
                     await vault.put('file:' + doc.id, { title: doc.title, name: doc.originalFileName || doc.title,
-                        type: blob.type, bytes: encodeBytes(await blob.arrayBuffer()), savedAt: new Date().toISOString(),
+                        type: blob.type, bytes, savedAt: new Date().toISOString(),
                         fingerprint: fingerprint(doc) });
                     count++;
-                } catch (error) { failures.push(doc.title + ' · ' + errorMessage(error)); }
-                feedbackNode.replaceChildren(notice(count + ' copie(s) préparée(s).'), ...failures.map(message => notice(message, 'error')));
+                } catch (error) {
+                    if (scope() !== actor || !root.isConnected) return;
+                    failed.push(doc.id);
+                    feedbackNode.append(notice(doc.title + ' · ' + errorMessage(error), 'error'));
+                }
             }
-            if (scope() === actor && root.isConnected) await draw();
-        } finally { copying = false; project.disabled = false; drawTable(); }
+            if (scope() !== actor || !root.isConnected) return;
+            progress.textContent = `Copies disponibles sur cet appareil · ${count} sur ${selected.length}`;
+            await draw();
+        } finally {
+            copying = false;
+            project.disabled = false;
+            table.inert = false;
+            list.inert = false;
+            if (scope() === actor && root.isConnected) drawTable(failed);
+        }
     }
-    function drawTable() {
+    function drawTable(initialSelection = []) {
         const filtered = visible();
         table.replaceChildren(...[project.value && filtered.length
             ? button('Conserver les fichiers du projet', { iconName: 'download', onClick: () => prepare(filtered) }) : null,
-        dataTable({ rows: filtered, name: 'offline-choices', columns: [{ id: 'title', label: 'Document' }, { id: 'byteCount', label: 'Octets' }],
+        dataTable({ rows: filtered, name: 'offline-choices', initialSelection, columns: [{ id: 'title', label: 'Document' }, { id: 'byteCount', label: 'Octets' }],
             selectionActions: selected => [{ label: 'Conserver ' + selected.length + ' copie(s)', icon: 'download', run: () => prepare(selected) }] })].filter(Boolean));
     }
     project.addEventListener('change', async () => {
@@ -217,7 +247,7 @@ async function offline() {
     });
     drawTable();
     root.append(notice('Copies choisies et chiffrées pour ce compte, avec une limite de 25 Mo par fichier. Une session déjà chargée permet de les ouvrir pendant une interruption de réseau.'),
-        field('Filtrer par projet', project), projectNote, table, feedbackNode, h('h2', { text: 'Copies de ce compte' }), list);
+        field('Filtrer par projet', project), projectNote, table, progress, feedbackNode, h('h2', { text: 'Copies de ce compte' }), list);
     await draw();
     return root;
 }
