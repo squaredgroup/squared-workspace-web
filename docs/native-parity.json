@@ -1,5 +1,5 @@
 {
-  "scope": "Synchronisation partielle avec Squad Mac 1.1.47, build 58, le 10 décembre 2026.",
+  "scope": "Synchronisation partielle avec Squad Mac 1.1.48, build 59, le 10 décembre 2026.",
   "webRepository": "squaredgroup/squared-workspace-web",
   "webURL": "https://workspace.app.squaredgroup.studio/",
   "verificationMode": "source-inspection-and-compilation-only",
@@ -50,7 +50,7 @@
         "js/native/dossiers.js",
         "js/native/supplier-portal.js"
       ],
-      "changes": "Synthèse de mission, accès aux pièces et aux liens financiers, partage d’une mission avec un compte partenaire et échanges autorisés."
+      "changes": "Synthèse de mission, accès aux pièces et aux liens financiers, partage d’une mission avec un compte partenaire et échanges autorisés. Accès partenaire direct, étape Prise en main et séparation des brouillons de réponse par mission durant la consultation."
     },
     {
       "area": "Atelier local et prise en main",
@@ -403,7 +403,7 @@
     "Rendu sur Mac et notamment dans Safari iPhone, puis parcours authentifiés sur les données et rôles autorisés."
   ],
   "formatVersion": 1,
-  "recordedAt": "2026-12-10T10:55:32.849111+00:00",
+  "recordedAt": "2026-12-10T11:00:08.291944+00:00",
   "nativeRoot": "/Users/squaredgroup/Desktop/Squared Workspace",
   "nativeCommit": "660a0b3bcbb01e6651bca39719a6b8e20c15b2b3",
   "includesUncommittedSources": true,
@@ -411,7 +411,7 @@
     "SquaredWorkspace/App/SquaredWorkspaceApp.swift": "67fad4d18b04b30092280c829bee20fd2bc241eb355bbe6e16b7310c5aab73af",
     "SquaredWorkspace/App/WorkspaceContextPanel.swift": "cb41455b5edd0d437943c6c4a9aa1f9ae002e148603b68040e9dca829648ccdd",
     "SquaredWorkspace/App/WorkspaceCreateActionMenu.swift": "7d75246447118ea7fee05304090c173fc9c1202360024b37880d9253537486aa",
-    "SquaredWorkspace/App/WorkspaceDestinationView.swift": "e38450ebf970930dee300ba2e6d447afcdfb0f54ca4092c0272804b3681765d1",
+    "SquaredWorkspace/App/WorkspaceDestinationView.swift": "117fd5b27f9985ec62325e432acc3a2030aa8bb59c55c37b4b9ed35e37b93b31",
     "SquaredWorkspace/App/WorkspaceGlobalSearch.swift": "641a983e4c47d0bff9db429cc7968a2255330722b30aea9467a8fd3bcd4f9595",
     "SquaredWorkspace/App/WorkspaceMobileTabBar.swift": "548d7f8920c418edf1e16cf60d10831910078f38b465a77be1bb68bfe35a6497",
     "SquaredWorkspace/App/WorkspaceRootView.swift": "e9993721bb42aa6c393203c3462d3242ce6641bd1c1f0ad352daa388e6c86b0a",
@@ -471,7 +471,7 @@
     "SquaredWorkspace/Core/Models/WorkspaceTrashPolicy.swift": "f191cc81624df75a40b2c1043baad84d0863d943bc4836365da3844e8eb2ab4d",
     "SquaredWorkspace/Core/Models/WorkspaceTypedFieldModels.swift": "1fb30a27a21b15e66a4be5897b4ce46117eff4f7bcb1f9cc5deb1fab1d6ca33e",
     "SquaredWorkspace/Core/Models/WorkspaceWorkModels.swift": "8a612dee665b51983fc84a1804a9cd872fb7594b65485984ce79c11164dbd422",
-    "SquaredWorkspace/Core/Navigation/WorkspaceNavigation.swift": "157d83dbca30ea13fdb4b47ee4709a25c752d9f2617a41a47fce07cb7c2b1ae5",
+    "SquaredWorkspace/Core/Navigation/WorkspaceNavigation.swift": "ef8a6009c5d774a6577dad05a96ccd2fbad4a1c832ccb4e7eb81f6904e345beb",
     "SquaredWorkspace/Core/Services/LocalAuthenticationService.swift": "4863f92501adf37afe83c579a42ef51a4d48617201888b8f176ef3bfb02e43cd",
     "SquaredWorkspace/Core/Services/LocalWorkspaceBackend+Authentication.swift": "04201c2886fd8220cdd6f13aaa871d2364dc95e54b112f54fd2d5d565b15502d",
     "SquaredWorkspace/Core/Services/LocalWorkspaceBackend+MembersFiles.swift": "b3ca59bd1bb76797779ff52f9a60a95af72047c79e463ddd2447783c9fe4f6a3",
@@ -569,7 +569,7 @@
     "SquaredWorkspace/Features/Dashboard/TodayView.swift": "2e87bd1f1afeea4b84c74c4ab874ace05b243020aaf99bef6b0ff787f24509b6",
     "SquaredWorkspace/Features/Dashboard/WorkspaceDashboardProjection.swift": "bd29f95b32196b318d2babaf32178730adbedbc968afe6a1c15f78248b16597f",
     "SquaredWorkspace/Features/Dashboard/WorkspaceDotAvatar.swift": "fd229780c79e0e3f5bfb5559d7faa4b1231aff462e1e70696fe75fd342a3f930",
-    "SquaredWorkspace/Features/Dashboard/WorkspaceGettingStarted.swift": "fb195aceec2c6ca48f813dc50b480029256af4a135fead970a85b73042f0ce17",
+    "SquaredWorkspace/Features/Dashboard/WorkspaceGettingStarted.swift": "aaf1209c265e143c816ff09b96851128ae74588b8a4d238a6a27d23f33319232",
     "SquaredWorkspace/Features/Dashboard/WorkspaceHomeAssistant.swift": "3666e975dcbdc11f151afb0547fde11b480aab7a378aae7b187d7073cec10dff",
     "SquaredWorkspace/Features/Dashboard/WorkspaceHomeView.swift": "2f2a0a6310f24a7a4e3aec94c0065f1769acc1f22d1dfb4a940e6a1b2f83eb0f",
     "SquaredWorkspace/Features/Deliverables/DeliverablesView.swift": "18c63e8d65f8b53f30a2542e57f4aa87a753139ea2f966570ca5d00b96f78abf",
@@ -579,7 +579,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceActivityTemplatePanel.swift": "03774b32a1325b360dd4ca7a0b4897543ccbc5578a2a96856aed6b8f1f3a0a45",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationFlowGraph.swift": "ba70a87d194d2e106e2eca8e7ddebe2cf5ed84a9f4162bb728b792cb1282faa9",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationWorkflowPanel.swift": "5205575f1577172e0ab0874e0325b2d4978845631f02c1e01e7df5178b7bbd55",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "6473a0bc8a2cef83aeca097f0ce536a198d7e279d2535bf7d596b7f9bdeac029",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "0b47d81390b795e1df6ac46734375de6b4d531e4e579427c67d39409824e28fd",
     "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessUnitsView.swift": "28632a8c7e6c99c4f8816fd8d8da475c093a67eecd7f5e94459812da4ce25bbd",
     "SquaredWorkspace/Features/Enterprise/WorkspaceCustomReportBuilder.swift": "f4e1ed98a51f88986484f38b160d876ce5217be8a19692701942e6a7e8a782f8",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModuleView.swift": "b0eab4baadccaf918bdcde0dadf3cca681aae817934243e374c3916e7fcfd8a8",
