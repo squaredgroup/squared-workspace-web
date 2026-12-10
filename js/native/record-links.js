@@ -19,7 +19,7 @@ export async function openSpecializedRecord(kind, id, { after = null } = {}) {
 
 export const openSupplier = id => openSpecializedRecord('suppliers', id);
 
-export async function commercialJourney(kind, id) {
+export async function commercialJourney(kind, id, { beforeOpen = () => {} } = {}) {
   const { call } = await import('./api.js');
   const data = await call('/v1/workflows/commercial-context/' + encodeURIComponent(kind) + '/' + encodeURIComponent(id));
   const links = (data.items || []).filter(row => row.kind !== kind || row.id !== id);
@@ -27,6 +27,7 @@ export async function commercialJourney(kind, id) {
   if (!links.length) section.append(h('p', { class: 'muted', text: 'Aucune autre fiche reliée accessible.' }));
   for (const row of links) section.append(button((row.label ? row.label + ' · ' : '') + row.title, {
     iconName: 'ArrowRight', onClick: async () => {
+      beforeOpen();
       if (['clients', 'projects'].includes(row.kind)) {
         const { openRecord } = await import('../focus-records.js');
         return openRecord(row.kind, row.id);

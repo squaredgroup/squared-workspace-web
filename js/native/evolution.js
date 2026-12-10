@@ -110,8 +110,89 @@ export async function synchronization() {
         body.replaceChildren(card('Workspace', state.online ? 'Connexion réseau disponible' : 'Navigateur hors connexion', stack(h('p', { text: 'Dernière confirmation : ' + (state.lastSyncAt ? formatDate(state.lastSyncAt) : 'aucune confirmation dans cette session') }), h('p', { text: 'Révision : ' + String(state.workspace?.revision ?? state.workspaceEtag ?? 'non fournie') }), button('Relire le Workspace', { iconName: 'sync', onClick: async () => { await loadWorkspace(); draw(); } }))), card('Imports', 'Les écritures non confirmées restent dans leur session d’import.', button('Ouvrir le centre d’import', { iconName: 'upload', onClick: () => setRoute('documents', 'imports') })), card('Communication et Documents', 'Lecture à l’ouverture de leur explorateur.', actions(button('Fichiers', { iconName: 'folder', onClick: () => setRoute('documents') }), button('Communication', { iconName: 'image', onClick: () => setRoute('communications') }))), notice('Une connexion réseau disponible ne prouve pas la confirmation d’une écriture. Les erreurs de version restent visibles dans le formulaire qui les a reçues.'));
     };
     draw();
-    root.append(body);
+    root.append(body, operationCenter());
     return root;
+}
+
+function operationCenter() {
+    const owner = scope(), content = stack(), result = stack(), feedback = h('p', { role: 'status' });
+    const search = input('', { type: 'search', placeholder: 'Titre, statut ou référence' });
+    const family = select('', [{ value: '', label: 'Toutes les opérations' }]);
+    const labels = { 'business-import': 'Import de fiches', 'historical-import': 'Import historique',
+        'cms-publication': 'Publication CMS', 'payroll-preparation': 'Préparation de paie',
+        'financial-transmission': 'Remise de facture' };
+    const states = { prepared: 'Préparée', sent: 'Remise déclarée', importing: 'Import en cours',
+        failed: 'À reprendre', pending: 'En attente', validated: 'Validée' };
+    let items = [];
+    async function inspect(row) {
+        try {
+            if (row.kind === 'financial-transmission') {
+                const { openTransmissionReceipt } = await import('./electronic-invoices.js');
+                return await openTransmissionReceipt(row.sourceID);
+            }
+            if (row.kind === 'payroll-preparation') return setRoute('team', 'payroll');
+            if (row.kind === 'cms-publication') return setRoute('webContent');
+            if (['business-import', 'historical-import'].includes(row.kind)) return setRoute('documents', 'imports');
+            openReceipts();
+        } catch (error) { feedback.replaceChildren(errorBox(error)); }
+    }
+    async function openReceipts() {
+        const dialogBody = stack(h('p', { text: 'Chargement des reçus…' }));
+        modal({ title: 'Reçus d’opérations', content: dialogBody, wide: true });
+        let cursor = '';
+        const history = [];
+        async function read() {
+            try {
+                const page = await call('/v1/workflows/operations/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+                if (scope() !== owner || !dialogBody.isConnected) return;
+                history.push(...(page.items || []));
+                cursor = page.nextCursor || '';
+                dialogBody.replaceChildren(dataTable({ rows: history, name: 'operation-receipts', empty: 'Aucun reçu visible',
+                    columns: [{ id: 'action', label: 'Action' }, { id: 'id', label: 'Référence' },
+                        { id: 'revision', label: 'Révision' },
+                        { id: 'confirmedAt', label: 'Confirmée le', value: row => formatDate(row.confirmedAt) }] }));
+                if (cursor) dialogBody.append(button('Charger la suite', { onClick: read }));
+            } catch (error) { dialogBody.replaceChildren(errorBox(error)); }
+        }
+        await read();
+    }
+    const draw = () => {
+        const q = search.value.trim().toLocaleLowerCase('fr');
+        const matching = items.filter(row => (!family.value || family.value === row.kind) &&
+            (!q || [row.title, row.sourceID, states[row.state] || row.state].some(v => String(v || '').toLocaleLowerCase('fr').includes(q))));
+        result.replaceChildren(dataTable({ rows: matching, name: 'workspace-operation-center',
+            empty: items.length ? 'Aucune opération correspondante' : 'Aucune opération en attente sur le serveur',
+            columns: [{ id: 'title', label: 'Opération' }, { id: 'kind', label: 'Famille', value: row => labels[row.kind] || 'Opération métier' },
+                { id: 'state', label: 'État', value: row => states[row.state] || row.state },
+                { id: 'updatedAt', label: 'Mise à jour', value: row => formatDate(row.updatedAt) }],
+            onOpen: inspect }));
+    };
+    const refresh = button('Actualiser les opérations', { iconName: 'sync', onClick: load });
+    async function load() {
+        if (refresh.disabled) return;
+        refresh.disabled = true;
+        feedback.textContent = 'Lecture des opérations du serveur…';
+        try {
+            const response = await call('/v1/workflows/operations/center');
+            if (scope() !== owner) return;
+            items = response.items || [];
+            const former = family.value, kinds = [...new Set(items.map(row => row.kind))];
+            family.replaceChildren(h('option', { value: '', text: 'Toutes les opérations' }),
+                ...kinds.map(value => h('option', { value, text: labels[value] || 'Opération métier' })));
+            if (kinds.includes(former)) family.value = former;
+            feedback.textContent = 'Dernière lecture confirmée · ' + formatDate(response.generatedAt) +
+                (response.coverage?.some(row => row.limited) ? ' · Certaines familles sont limitées.' : '');
+            draw();
+        } catch (error) {
+            if (scope() === owner) feedback.replaceChildren(errorBox(error));
+        } finally { refresh.disabled = false; }
+    }
+    search.addEventListener('input', draw);
+    family.addEventListener('change', draw);
+    content.append(actions(refresh, button('Reçus et reprises', { iconName: 'clock', onClick: openReceipts })),
+        h('div', { class: 'form-row' }, field('Rechercher une opération', search), field('Famille', family)),
+        feedback, result);
+    return card('Centre des opérations', 'Imports, publications et remises visibles selon vos droits', content);
 }
 export async function gettingStarted() {
     let document = (await listStudio('view')).filter(d => !d.shared && d.ownerID === state.user.id && d.content?.viewScope === 'workspace-onboarding:v1').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
@@ -141,6 +222,10 @@ export async function gettingStarted() {
         add('cms', 12, 'Vérifier les contenus et les publications', 'siteSystem');
     if (hasAny('manageAutomations'))
         add('automation', 13, 'Relire les automatisations', 'automations');
+    add('practice-a4', 15, 'Exercice · composer un compte rendu A4', 'documents', 'production-studio');
+    add('practice-galet', 16, 'Exercice · transformer un document en action', 'documents', 'galet-documents');
+    if (hasAny('manageSales')) add('practice-quote', 17, 'Exercice · vérifier un devis avant émission', 'finance', 'devis-ventes');
+    if (canAccessSection('deliverables', state.user)) add('practice-livraison', 18, 'Exercice · retrouver le bon livrable', 'activity', 'op-review');
     if (hasAny('manageOrganization'))
         add('recovery', 14, 'Préparer une récupération', 'settings', 'operations');
     const key = index => 'f9232d98-d865-4f77-9c92-' + String(index).padStart(12, '0'), draw = () => {
