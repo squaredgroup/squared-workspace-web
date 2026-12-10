@@ -1,5 +1,5 @@
 {
-  "scope": "Synchronisation partielle avec Squad Mac 1.1.46, build 57, le 10 décembre 2026.",
+  "scope": "Synchronisation partielle avec Squad Mac 1.1.47, build 58, le 10 décembre 2026.",
   "webRepository": "squaredgroup/squared-workspace-web",
   "webURL": "https://workspace.app.squaredgroup.studio/",
   "verificationMode": "source-inspection-and-compilation-only",
@@ -25,6 +25,18 @@
         "js/native/insights.js"
       ],
       "changes": "Choix d’un rapport et des axes, calcul serveur sur toutes les fiches autorisées, export CSV et limite de taille annoncée."
+    },
+    {
+      "area": "Contrôles de clôture",
+      "native": [
+        "Features/Enterprise/WorkspaceFinanceToolsPanel.swift",
+        "Features/Enterprise/WorkspaceGroupAccountingView.swift"
+      ],
+      "web": [
+        "js/native/accounting-closing.js",
+        "js/native/router.js"
+      ],
+      "changes": "Contrôle par entité et période depuis Comptabilité, liste des écarts et export CSV daté et identifié. Le panier web préexistant conserve ses opérations comptables."
     },
     {
       "area": "Dossiers client et prestataire",
@@ -391,7 +403,7 @@
     "Rendu sur Mac et notamment dans Safari iPhone, puis parcours authentifiés sur les données et rôles autorisés."
   ],
   "formatVersion": 1,
-  "recordedAt": "2026-12-10T10:51:20.673295+00:00",
+  "recordedAt": "2026-12-10T10:55:32.849111+00:00",
   "nativeRoot": "/Users/squaredgroup/Desktop/Squared Workspace",
   "nativeCommit": "660a0b3bcbb01e6651bca39719a6b8e20c15b2b3",
   "includesUncommittedSources": true,
@@ -575,7 +587,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModulesView.swift": "55a074dcf64ead5376c1550c7f776181893c3cb2d298a26f3712a9ddd4c03f92",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseRecordComponents.swift": "7f0f555c53763fdfe595879524162c0ec042a1d9f1a9963b18e010a8f731d675",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseTable.swift": "97b2dfd1bcc4f0e899e293bd304398483afe07226fed0506e4c105d661485147",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "ad4623edbfe3bf83e34ef77a570e0dd5e31fc8a7c68725dcde482689d9d65ba3",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "5d8e944d327729cb13d53d39dc023b8d748e25280b3d147b08c065832b99613e",
     "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceWorkflowPanel.swift": "b72c8fd456fbd5e291eca3653a6f06b03019cf14ff6bd617d61e95064882cc2d",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingModel.swift": "a814654ccfffaaaebb06d3bc0379192be8a125de06bc87d6e8e087993936acee",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingView.swift": "5c2dc3b1d8a72d10361022b50f2a597093f65145d369cb7bd7badbe8f07774fb",
@@ -1337,6 +1349,11 @@
       "id": "cross-report-formulas-and-drilldown",
       "state": "partially-reported",
       "detail": "Le calcul intégral des effectifs est commun. Les formules et l’accès aux fiches depuis une cellule restent à développer."
+    },
+    {
+      "id": "accounting-closing-actions",
+      "state": "partially-reported",
+      "detail": "L’export de contrôle et ses sources sont accessibles. Les liens web ouvrent les modules de trésorerie et de flux. Les actions pièce par pièce et leur restitution après correction restent à valider ou à reporter."
     }
   ],
   "staticAssets": [

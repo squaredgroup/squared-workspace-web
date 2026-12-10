@@ -56,6 +56,11 @@ export async function renderNativePage(section,subpage=''){
  }
  if(section==='governance')return combined(section,subpage,()=>renderDossiers('governance',{tab:SECTIONS[section].subpages?.find(p=>p.id===subpage)?.nativeID}),{label:'Risques, décisions et contrôles',initial:['registre-des-risques','reunions','decisions'].includes(subpage)?'workflows':'records'});
  if(section==='finance'&&['devis-ventes','factures-clients'].includes(subpage)){const{renderFinancialDocuments}=await import('./finance.js');return renderFinancialDocuments(subpage==='devis-ventes'?'quotes':'invoices');}
+ if(section==='finance'&&subpage==='comptabilite')return combined(section,subpage,async()=>{
+  const {renderClosingControls}=await import('./accounting-closing.js');
+  const controls=await renderClosingControls().catch(error=>emptyState('Contrôles de clôture indisponibles',errorMessage(error)));
+  return h('div',{class:'sq-pane'},controls,await renderBusinessPage(section,subpage));
+ },{label:'Comptabilité et clôture',initial:'workflows'});
  if(section==='finance'||section==='timeExpenses'||section==='automations')return combined(section,subpage,()=>renderBusinessPage(section,subpage),{initial:section==='automations'||['comptabilite','tresorerie','flux-inter-poles','feuilles-de-temps','depenses'].includes(subpage)?'workflows':'records'});
  if(section==='contracts'&&subpage==='legal')return combined(section,subpage,()=>renderDossiers('legal'),{label:'Dossiers juridiques et droits des médias'});
  if(section==='suppliers'&&['contacts','contrats','garanties','evaluations','risques','disponibilites','portail-fournisseurs'].includes(subpage))return renderDossiers('suppliers',{tab:SECTIONS[section].subpages?.find(p=>p.id===subpage)?.nativeID});
