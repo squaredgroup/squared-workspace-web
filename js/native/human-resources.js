@@ -172,6 +172,10 @@ async function payroll() {
     const { openPayrollWorksheet } = await import('./payroll-worksheet.js');
     return openPayrollWorksheet(month.value);
   } }));
+  if (hasAny('manageHR')) root.append(button('Précontrôler un fichier DSN', { iconName: 'search', onClick: async () => {
+    const { openDSNReview } = await import('./dsn-file-review.js');
+    return openDSNReview(month.value);
+  } }));
   root.append(h('p', { class: 'sq-inline-notice', text: 'Le lot contient les variables et leur suivi. La production des bulletins et la transmission de la DSN restent distinctes.' }),
     h('div', { class: 'form-row' }, field('Mois', month), reload), pane);
   await draw();

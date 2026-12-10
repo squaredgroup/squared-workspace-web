@@ -86,8 +86,33 @@ async function inspect(blob, expected = '') {
     ? { issuedAt, dueAt, subtotal, taxTotal, total, balanceDue } : null };
 }
 
-async function verifiedFile(id) {
-  return (await call('/v1/files/' + encodeURIComponent(id) + '/content', { responseType: 'blob' })).blob;
+async function verifiedFile(id, expected) {
+  const blob = (await call('/v1/files/' + encodeURIComponent(id) + '/content', { responseType: 'blob' })).blob;
+  if (expected) {
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+    const hash = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+    if (hash !== expected) throw Error('Le fichier reçu ne correspond plus à son empreinte.');
+  }
+  return blob;
+}
+
+async function invoiceAttachment(file) {
+  const isPDF = /[.]pdf$/i.test(file.name);
+  if (!isPDF) return { xml: file, isPDF };
+  if (!file.size || file.size > 25_000_000) throw Error('Choisissez un PDF de 25 Mo maximum.');
+  const original = new File([await file.arrayBuffer()], file.name, { type: 'application/pdf' });
+  const { openPDF } = await import('../pdf-reader.js');
+  const opened = await openPDF(original);
+  try {
+    const attachments = await opened.document.getAttachments();
+    const matches = [...(attachments || new Map())].filter(([, entry]) => entry.filename.toLowerCase() === 'factur-x.xml');
+    if (!matches.length) throw Error('Aucune pièce factur-x.xml dans ce PDF.');
+    if (matches.length !== 1) throw Error('Le PDF contient plusieurs pièces factur-x.xml.');
+    const [key, entry] = matches[0];
+    const bytes = entry.content ?? await opened.document.getAttachmentContent(key);
+    if (!bytes?.length || bytes.length > 10_000_000) throw Error('La pièce XML est vide ou dépasse 10 Mo.');
+    return { xml: new File([bytes], 'factur-x.xml', { type: xmlType }), isPDF, original };
+  } finally { await opened.destroy(); }
 }
 
 export async function renderIncomingInvoices() {
@@ -96,19 +121,20 @@ export async function renderIncomingInvoices() {
   const [entities, suppliers, initialBills] = await Promise.all([
     listSpecialized('legal-entities'), listSpecialized('suppliers'), canWrite ? listSpecialized('supplier-bills') : Promise.resolve([])
   ]);
-  let bills = initialBills, rows = [], cursor = '', reading = false, importPending = null, loadGeneration = 0;
+  let bills = initialBills, rows = [], cursor = '', reading = false, importPending = null, stagedImport = null, loadGeneration = 0;
   const pane = h('div', { class: 'sq-pane stack' }, pageHeader({ eyebrow: 'Finance', title: 'Factures électroniques reçues',
     subtitle: 'Enregistrez les XML UBL ou CII reçus et rapprochez-les en comptabilité fournisseurs.' }));
   const entity = select(entities.length === 1 ? entities[0].id : '', choices(entities, 'Choisir une entité'));
   const supplier = select('', []);
-  const file = h('input', { type: 'file', accept: '.xml,application/xml,text/xml' });
+  const file = h('input', { type: 'file', accept: '.xml,.pdf,application/xml,text/xml,application/pdf' });
   const result = h('div', { class: 'stack', 'aria-live': 'polite' });
   const search = input('', { type: 'search', placeholder: 'Référence ou fournisseur' });
   const matchFilter = select('all', [{ value: 'all', label: 'Toutes les factures chargées' },
     { value: 'pending', label: 'À rapprocher' }, { value: 'linked', label: 'Factures reliées' }]);
   const feedback = h('div', { role: 'status' });
   const add = button('Enregistrer cet import', { kind: 'primary', iconName: 'check' });
-  const form = section('Enregistrer un XML reçu', field('Fournisseur', supplier), field('Fichier XML', file), add, feedback);
+  const form = section('Enregistrer une facture reçue', field('Fournisseur', supplier), field('Fichier XML ou PDF Factur-X', file),
+    h('p', {text: 'Pour Factur-X, le registre conserve le PDF d’origine et la pièce XML embarquée.'}), add, feedback);
   const drawForm = () => {
     const selected = supplier.value;
     supplier.replaceChildren(...choices(suppliers.filter(row => !row.data?.legalEntityID || equals(row.data.legalEntityID, entity.value)), 'Choisir le fournisseur')
@@ -148,10 +174,22 @@ export async function renderIncomingInvoices() {
     const details = h('div', { class: 'stack' },
       h('p', { text: row.format + ' · ' + formatDate(row.importedAt) }),
       h('p', { text: 'SHA-256 ' + row.sha256, class: 'squad-digest' }),
-      button('Télécharger le XML original', { iconName: 'download', onClick: async () => {
-        try { downloadBlob(await verifiedFile(row.artifactFileID), row.reference.replace(/[^\p{L}\p{N}._-]+/gu, '-') + '.xml'); }
+      button('Télécharger le XML enregistré', { iconName: 'download', onClick: async () => {
+        try {
+          const blob = await verifiedFile(row.artifactFileID, row.sha256);
+          if (scope() === owner) downloadBlob(blob, row.reference.replace(/[^\p{L}\p{N}._-]+/gu, '-') + '.xml');
+        }
         catch (error) { alert.replaceChildren(issue(error)); }
       } }), alert);
+    if (row.originalPDFFileID) {
+      details.append(h('p', { text: 'Empreinte du PDF · ' + row.originalPDFSHA256, class: 'squad-digest' }),
+        button('Télécharger le PDF Factur-X d’origine', { iconName: 'download', onClick: async () => {
+          try {
+            const blob = await verifiedFile(row.originalPDFFileID, row.originalPDFSHA256);
+            if (scope() === owner) downloadBlob(blob, row.reference.replace(/[^\p{L}\p{N}._-]+/gu, '-') + '.pdf');
+          } catch (error) { if (scope() === owner) alert.replaceChildren(issue(error)); }
+        } }));
+    }
     if (canWrite) {
       details.append(field('Facture fournisseur correspondante', links));
       if (!related.length && !row.billID) details.append(button('Préparer une facture fournisseur', { iconName: 'add', onClick: async event => {
@@ -228,8 +266,8 @@ export async function renderIncomingInvoices() {
 
   search.addEventListener('input', draw);
   matchFilter.addEventListener('change', draw);
-  entity.addEventListener('change', () => { importPending = null; search.value = ''; matchFilter.value = 'all'; drawForm(); void load(); });
-  for (const control of [file, supplier]) control.addEventListener('change', () => { importPending = null; drawControls(); });
+  entity.addEventListener('change', () => { importPending = stagedImport = null; search.value = ''; matchFilter.value = 'all'; drawForm(); void load(); });
+  for (const control of [file, supplier]) control.addEventListener('change', () => { importPending = stagedImport = null; drawControls(); });
   add.addEventListener('click', async () => {
     const selectedFile = file.files?.[0];
     const entityID = entity.value, supplierID = supplier.value;
@@ -240,14 +278,25 @@ export async function renderIncomingInvoices() {
     feedback.textContent = 'Vérification et enregistrement…';
     try {
       if (!importPending) {
-        const info = await inspect(selectedFile);
-        const artifact = await uploadFile(new File([selectedFile], selectedFile.name, { type: xmlType }), 'workflowAttachment', state.user.id);
+        if (!stagedImport) {
+          const source = await invoiceAttachment(selectedFile);
+          const info = await inspect(source.xml);
+          if (source.isPDF && info.format !== 'CII') throw Error('La pièce embarquée Factur-X doit contenir une facture CII.');
+          stagedImport = { source, info };
+        }
+        if (scope() !== owner || !hasAny('manageFinance')) return;
+        const { source, info } = stagedImport;
+        stagedImport.artifact ||= await uploadFile(new File([source.xml], source.xml.name, { type: xmlType }), 'workflowAttachment', state.user.id);
+        if (scope() !== owner) return;
+        if (source.original) stagedImport.original ||= await uploadFile(source.original, 'workflowAttachment', state.user.id);
+        if (scope() !== owner) return;
+        const { artifact, original } = stagedImport;
         importPending = { id: crypto.randomUUID(), entityID, supplierID, artifactFileID: artifact.id,
-          format: info.format, reference: info.reference, confirmed: true };
+          format: info.format, reference: info.reference, confirmed: true, ...(original && { originalPDFFileID: original.id }) };
       }
       const { item } = await call(base + 'incoming', { method: 'POST', body: importPending, operationID: importPending.id });
       if (scope() !== owner) return;
-      file.value = ''; importPending = null; feedback.textContent = 'Import enregistré.';
+      file.value = ''; importPending = stagedImport = null; feedback.textContent = 'Import enregistré.';
       await load();
       if (pane.isConnected) detail(item);
     } catch (error) { if (scope() === owner) feedback.replaceChildren(issue(error)); }
