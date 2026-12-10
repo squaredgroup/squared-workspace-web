@@ -1,5 +1,5 @@
 {
-  "scope": "Synchronisation partielle avec Squad Mac 1.1.49, build 60, le 10 décembre 2026.",
+  "scope": "Synchronisation partielle avec Squad Mac 1.1.50, build 61, le 10 décembre 2026.",
   "webRepository": "squaredgroup/squared-workspace-web",
   "webURL": "https://workspace.app.squaredgroup.studio/",
   "verificationMode": "source-inspection-and-compilation-only",
@@ -15,7 +15,7 @@
         "js/native/evolution.js",
         "js/native/platform-application.js"
       ],
-      "changes": "Filtres des imports et rapprochements, qualification, accès direct à une remise déclarée et recherche dans les opérations visibles. Les métadonnées des reçus sont relues via l’API. Dates et empreintes des justificatifs affichées sur les remises. Suivi privé de candidature, références des pièces, jalons et lecture de la qualification."
+      "changes": "Filtres des imports et rapprochements, qualification, accès direct à une remise déclarée et recherche dans les opérations visibles. Les métadonnées des reçus sont relues via l’API. Dates et empreintes des justificatifs affichées sur les remises. Suivi privé de candidature, références des pièces, jalons et lecture de la qualification. Lecture locale du XML CII embarqué dans un PDF Factur-X et archivage du PDF d’origine avec le XML et leurs empreintes."
     },
     {
       "area": "Feuille mensuelle de paie",
@@ -24,9 +24,10 @@
       ],
       "web": [
         "js/native/human-resources.js",
-        "js/native/payroll-worksheet.js"
+        "js/native/payroll-worksheet.js",
+        "js/native/dsn-file-review.js"
       ],
-      "changes": "Saisie de montants contrôlés, calculs en centimes, brouillon chiffré local et feuille de travail CSV. Le traitement ne calcule pas les cotisations légales."
+      "changes": "Saisie de montants contrôlés, calculs en centimes, brouillon chiffré local et feuille de travail CSV. Le traitement ne calcule pas les cotisations légales. Précontrôle local d’un fichier DSN existant avec empreinte, compteurs, version et mois."
     },
     {
       "area": "Notes personnelles de projet hors ligne",
@@ -427,7 +428,7 @@
     "Rendu sur Mac et notamment dans Safari iPhone, puis parcours authentifiés sur les données et rôles autorisés."
   ],
   "formatVersion": 1,
-  "recordedAt": "2026-12-10T11:17:50.622264+00:00",
+  "recordedAt": "2026-12-10T11:30:55.837371+00:00",
   "nativeRoot": "/Users/squaredgroup/Desktop/Squared Workspace",
   "nativeCommit": "660a0b3bcbb01e6651bca39719a6b8e20c15b2b3",
   "includesUncommittedSources": true,
@@ -603,7 +604,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceActivityTemplatePanel.swift": "03774b32a1325b360dd4ca7a0b4897543ccbc5578a2a96856aed6b8f1f3a0a45",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationFlowGraph.swift": "ba70a87d194d2e106e2eca8e7ddebe2cf5ed84a9f4162bb728b792cb1282faa9",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationWorkflowPanel.swift": "5205575f1577172e0ab0874e0325b2d4978845631f02c1e01e7df5178b7bbd55",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "a9da7c7f748a28c940bc3a4eb6836cdafb7195805f9436e233531c1681566497",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "d0a18a1a65c46211107c054e6ad4c38c6a6057f6871f0ac1bf2fd647d3164de0",
     "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessUnitsView.swift": "28632a8c7e6c99c4f8816fd8d8da475c093a67eecd7f5e94459812da4ce25bbd",
     "SquaredWorkspace/Features/Enterprise/WorkspaceCustomReportBuilder.swift": "f4e1ed98a51f88986484f38b160d876ce5217be8a19692701942e6a7e8a782f8",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModuleView.swift": "b0eab4baadccaf918bdcde0dadf3cca681aae817934243e374c3916e7fcfd8a8",
@@ -611,7 +612,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModulesView.swift": "55a074dcf64ead5376c1550c7f776181893c3cb2d298a26f3712a9ddd4c03f92",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseRecordComponents.swift": "7f0f555c53763fdfe595879524162c0ec042a1d9f1a9963b18e010a8f731d675",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseTable.swift": "97b2dfd1bcc4f0e899e293bd304398483afe07226fed0506e4c105d661485147",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "d037ff6d024e62ef18effd4655b6fd69f7005416f1da5dcbb89830e560747cf2",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "2bfe935a6ffe75ca42a3c6e3a7e2ec3680d8c333d3d87ceaa8a9cc698031b974",
     "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceWorkflowPanel.swift": "b72c8fd456fbd5e291eca3653a6f06b03019cf14ff6bd617d61e95064882cc2d",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingModel.swift": "a814654ccfffaaaebb06d3bc0379192be8a125de06bc87d6e8e087993936acee",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingView.swift": "5c2dc3b1d8a72d10361022b50f2a597093f65145d369cb7bd7badbe8f07774fb",
@@ -1214,12 +1215,12 @@
     "Backend/src/server-document-search-routes.ts": "0da1fca8cfdf367bd597bafeafde644780c1246ef2fa90d306509fa105c24791",
     "Backend/src/server-domain-routes.ts": "ef73403bce8eab8752164918b0890d9f365ac566db0c7f1a33cc45ad09e18a3e",
     "Backend/src/server-domain-summary-routes.ts": "bff2de826cf8be780f176b7992ce303610d7fa9481a203091f6d5f92b362d20e",
-    "Backend/src/server-electronic-invoice-routes.ts": "382575428e0ed002367c457e353965e078fc413f16c17ef9a78a0d26dc886139",
+    "Backend/src/server-electronic-invoice-routes.ts": "ea62f8ec45466c8411494e2f3820f45e5914784a3b8a82aadcb9eafe78a2ffb5",
     "Backend/src/server-email-verification-routes.ts": "f352bf986bda21b7c436dfe2610eaabf854eec79fd3eaebb46a651b121e786e2",
     "Backend/src/server-error-language.ts": "530c345cb827fba30a3d72e7656c30c66df2e43b5fed5f49bb288c0cdf70b5ea",
     "Backend/src/server-file-alias-routes.ts": "031be221e95f48b6c284e2b80233399227486d0cb4cfba21726feeafe402a6ff",
     "Backend/src/server-file-business-links.ts": "a2efd6cc1af0296a936c38d62814ea9411a0933e610777a30957b536f209d9cd",
-    "Backend/src/server-file-routes.ts": "601a7846de427add4641d27bd0a9c11ba1fdd09e60b8a6c55843e89eaeeabc78",
+    "Backend/src/server-file-routes.ts": "e3aab0b8728810f861676ddf5ee4ca3d48b72fc75a0536e8a1ca3044f5301baf",
     "Backend/src/server-file-thumbnail-routes.ts": "2a8c464c188ee6e5bc541517da4dadc4c5ddc7cf7e9fcf65e0224ddfd82430c1",
     "Backend/src/server-finance-expansion-routes.ts": "ab22a6f536b60ab7849e63642b6e926fd9cb38ebcb54f532b64563956c75184b",
     "Backend/src/server-finance-workflow-routes.ts": "995c3fed986fa498a7dc35e1cdf8549da6da02baeab1592cda91f15f90537a87",
@@ -1310,7 +1311,7 @@
     "Backend/src/workspace-mutations.ts": "342098db2575b9a943a8fe5acb100659c7a5d9d6e07b6cbac70111724ff226ac",
     "Backend/src/workspace-normalization.ts": "4c3b7487ea4abe6360450fd4f3e71d6fa1f850e6fc2e892c6317160ae32b5b0c",
     "Backend/src/workspace-payload.ts": "cc3e7371a6c4126e190f878a00033b9dff047948aa4075a9193e3dc45841c264",
-    "Backend/src/workspace-reference-catalog.ts": "cc083664287161c21d7aa3cdc3f0914aaf6a631d16e6b0ce7609fb1f09a7f4e2",
+    "Backend/src/workspace-reference-catalog.ts": "94d4a887bdc39914e9b75f0931668b5aec3bf2f4ff6f55c965c8e0e8bfd91f86",
     "Backend/src/workspace-search.ts": "1e894f9d56479017c8810ad6ad47ab44aa532c9884fbea6a7c3937d734e00f3c"
   },
   "inventoryMeaning": "Empreintes des sources observées. La couverture du report figure séparément ; ces empreintes ne certifient ni les parcours exécutés ni le rendu visuel.",
@@ -1342,12 +1343,12 @@
     {
       "id": "squad-electronic-invoicing-network",
       "state": "external-qualification",
-      "detail": "L’envoi officiel dépend de l’agrément et du raccordement de Squared. L’interface Web présente les phases disponibles côté serveur."
+      "detail": "Le suivi de candidature et l’import manuel, y compris via extraction du XML Factur-X, sont accessibles. Les paramètres PISTE de qualification restent à fournir sur le serveur et les flux officiels dépendent du processus d’immatriculation."
     },
     {
       "id": "payroll-and-dsn",
       "state": "service-not-available",
-      "detail": "La préparation de la paie permet de consolider et d’exporter les variables. Le calcul légal des bulletins et la transmission DSN ne sont pas fournis par les contrats actuels."
+      "detail": "Lots de variables, calcul d’une feuille de travail à partir de montants déjà déterminés et contrôle structurel local d’un fichier DSN existant. Le calcul légal des bulletins, la validation métier et la télétransmission DSN restent ouverts."
     },
     {
       "id": "apple-mapkit",
