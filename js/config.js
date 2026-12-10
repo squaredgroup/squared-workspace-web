@@ -68,6 +68,7 @@ export const SECTIONS = {
   clients:{title:"Clients",group:"Relations",permissions:["manageClients"],subpages:[p("Organisations","organizations","Pilotez les organisations clientes et leur portefeuille.","company"),p("Contacts","contacts","Retrouvez les interlocuteurs et décideurs de chaque compte.","users",["manageClients"]),p("Accès Workspace","access","Contrôlez les accès accordés aux membres clients.","key",["manageTeam"]),p("Comptes du site","site-accounts","Gérez les comptes clients synchronisés avec le site.","globe",["manageCMS"])]},
   people:{title:"People",group:"Relations",permissions:["viewPeople","managePeople","reviewPeople","configurePeople"],subpages:[p("Personnes",null,null,"users"),p("Évaluations",null,null,"check"),p("Profils",null,null,"user"),p("Compétences",null,null,"star"),p("Potentiel",null,null,"trend"),p("Mission Fit",null,null,"grid"),p("Développement",null,null,"trend"),p("Revues",null,null,"search"),p("Banque de questions",null,null,"document",["configurePeople"]),p("Règles",null,null,"sliders",["configurePeople"]),p("Analytique",null,null,"chart"),p("Réglages",null,null,"settings",["configurePeople"])]},
   siteInbox:{title:"Demandes",group:"Relations",permissions:["manageCMS"],cms:true}, suppliers:{title:"Fournisseurs",group:"Relations",permissions:["manageSuppliers"],subpages:enterprise(["Annuaire","Contacts","Contrats","Commandes","Factures","Évaluations","Risques","Disponibilités"],"bag")},
+  supplierPortal:{title:"Missions partagées",group:"Relations",roles:["PARTNER"],icon:"bag"},
 
   marketing:{title:"Marketing",group:"Marketing",permissions:["manageMarketing"],subpages:enterprise(["Campagnes","Calendrier éditorial","Audiences","Formulaires","Acquisition","Référencement","Consentements"],"sparkles")}, siteNewsletter:{title:"Newsletter",group:"Marketing",permissions:["manageCMS"]},
 
@@ -96,6 +97,9 @@ SECTIONS.trash={title:"Corbeille",group:"Outils et aide"};
 SECTIONS.documentation={title:"Documentation",group:"Outils et aide"};
 SECTIONS.shortcuts={title:"Raccourcis clavier",group:"Outils et aide"};
 for(const [key,id,title] of [['dashboard','dashboard','Tableau de bord'],['today','today','Aujourd’hui'],['businessUnits','poles','Pôles & entités'],['documents','files','Fichiers'],['webContent','studio','Contenus & CMS']])if(!SECTIONS[key].subpages?.some(p=>p.id===id))SECTIONS[key].subpages=[{id,title,permissions:[]},...(SECTIONS[key].subpages||[])];
+SECTIONS.documents.subpages = [...SECTIONS.documents.subpages,
+  p('Atelier de production', 'production-studio', 'Composez des documents A4 et préparez vos images.', 'edit'),
+  p('Analyse locale', 'galet-documents', 'Recherchez dans un PDF ou un texte choisi.', 'search')];
 SECTIONS.documents.title="Fichiers";SECTIONS.mailbox.title="Mail";SECTIONS.webContent.title="Base de données";SECTIONS.training.title="Formation BUILD";ICONS.training="Share";
 const hrPermissions = [...new Set(hrPages.flatMap(page => page.permissions))];
 SECTIONS.team.permissions = [...new Set([...SECTIONS.team.permissions, ...hrPermissions])];
@@ -169,6 +173,7 @@ export const SECTION_DESCRIPTIONS = {
 
 export function canAccessSection(sectionKey,user){
   const section=SECTIONS[sectionKey]; if(!section||!user) return false;
+  if(section.roles?.length && !section.roles.includes(String(user.role).toUpperCase())) return false;
   if(section.adminOnly && !["OWNER","ADMIN"].includes(user.role)) return false;
   if(section.permissions?.length && !section.permissions.some(p=>user.permissions?.includes(p))) return false;
   return true;

@@ -101,6 +101,9 @@ export async function renderIncomingInvoices() {
   const supplier = select('', []);
   const file = h('input', { type: 'file', accept: '.xml,application/xml,text/xml' });
   const result = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const search = input('', { type: 'search', placeholder: 'Référence ou fournisseur' });
+  const matchFilter = select('all', [{ value: 'all', label: 'Toutes les factures chargées' },
+    { value: 'pending', label: 'À rapprocher' }, { value: 'linked', label: 'Factures reliées' }]);
   const feedback = h('div', { role: 'status' });
   const add = button('Enregistrer cet import', { kind: 'primary', iconName: 'check' });
   const form = section('Enregistrer un XML reçu', field('Fournisseur', supplier), field('Fichier XML', file), add, feedback);
@@ -208,7 +211,12 @@ export async function renderIncomingInvoices() {
   function draw() {
     result.replaceChildren();
     if (!entity.value) { result.append(emptyState('Choisir une entité', 'Les factures sont classées par entité juridique.', 'invoice')); return; }
-    result.append(dataTable({ rows, name: 'incoming-electronic-invoices', empty: 'Aucune facture importée',
+    const term = search.value.trim().toLocaleLowerCase('fr');
+    const shown = rows.filter(row => (matchFilter.value === 'all' || (matchFilter.value === 'linked') === Boolean(row.billID))
+      && (!term || [row.reference, suppliers.find(supplier => equals(supplier.id, row.supplierID))?.title]
+        .some(value => String(value || '').toLocaleLowerCase('fr').includes(term))));
+    result.append(dataTable({ rows: shown, name: 'incoming-electronic-invoices',
+      empty: rows.length ? 'Aucune facture correspondante parmi les imports chargés' : 'Aucune facture importée',
       columns: [{ id: 'reference', label: 'Référence' }, { id: 'format', label: 'Format' },
         { id: 'supplierID', label: 'Fournisseur', value: row => suppliers.find(v => equals(v.id, row.supplierID))?.title || 'Fournisseur' },
         { id: 'status', label: 'Rapprochement', value: row => row.billID ? 'Facture reliée' : 'À rapprocher' }],
@@ -216,7 +224,9 @@ export async function renderIncomingInvoices() {
     if (cursor) result.append(button('Charger la suite', { iconName: 'add', onClick: () => load(true) }));
   }
 
-  entity.addEventListener('change', () => { importPending = null; drawForm(); void load(); });
+  search.addEventListener('input', draw);
+  matchFilter.addEventListener('change', draw);
+  entity.addEventListener('change', () => { importPending = null; search.value = ''; matchFilter.value = 'all'; drawForm(); void load(); });
   for (const control of [file, supplier]) control.addEventListener('change', () => { importPending = null; drawControls(); });
   add.addEventListener('click', async () => {
     const selectedFile = file.files?.[0];
@@ -243,7 +253,10 @@ export async function renderIncomingInvoices() {
   });
 
   pane.append(h('p', { class: 'sq-inline-notice', text: 'Les pièces de ce registre sont importées manuellement.' }),
-    field('Entité juridique', entity), form, result);
+    canWrite ? button('Suivre le raccordement Squared', { iconName: 'globe', onClick: () => setRoute('finance', 'electronic-invoicing') }) : null,
+    field('Entité juridique', entity), form,
+    h('div', { class: 'form-row' }, field('Rechercher une facture', search), field('Rapprochement', matchFilter)),
+    button('Actualiser les imports', { iconName: 'sync', onClick: () => load() }), result);
   drawForm();
   await load();
   return pane;
@@ -334,6 +347,36 @@ export function renderQualification() {
   check.addEventListener('click', () => void refresh('POST'));
   void refresh();
   return h('div', { class: 'sq-pane stack' },
-    pageHeader({ eyebrow: 'Finance', title: 'Raccordement Squared', subtitle: 'Accès à l’annuaire du Portail Public de Facturation en qualification.' }),
-    section('Qualification PPF', status, check, h('a', { href: 'https://www.impots.gouv.fr/facturation-electronique-et-plateformes-agreees', target: '_blank', rel: 'noopener', text: 'Consulter la démarche d’immatriculation' })));
+    pageHeader({ eyebrow: 'Finance', title: 'Raccordement Squared', subtitle: 'Préparez la réception et retrouvez l’état de qualification de la plateforme.' }),
+    section('Recevoir et traiter une facture',
+      h('p', { text: 'La réception dans Squad est manuelle. L’import XML conserve la pièce d’origine et permet le rapprochement fournisseur.' }),
+      button('Ouvrir la boîte des factures reçues', { iconName: 'ArrowRight', kind: 'primary', onClick: () => setRoute('finance', 'incoming-electronic-invoices') }),
+      h('a', { href: 'https://www.impots.gouv.fr/professionnel/questions/partir-de-quand-suis-je-concerne-par-la-reforme-de-la-facturation', target: '_blank', rel: 'noopener', text: 'Vérifier mon calendrier de facturation électronique' })),
+    section('Qualification PPF', status, check),
+    section('Préparer l’immatriculation de Squared',
+      h('ol', {}, ...['Dossier de candidature et preuves de sécurité', 'Qualification de l’annuaire et interopérabilité',
+        'Accusés de réception et décision d’immatriculation'].map(text => h('li', { text }))),
+      h('a', { href: 'https://www.impots.gouv.fr/je-consulte-la-liste-des-plateformes-agreees', target: '_blank',
+        rel: 'noopener', text: 'Consulter la liste des plateformes et les conditions d’immatriculation' })));
+}
+
+export async function openTransmissionReceipt(id) {
+  const data = await call('/v1/workflows/finance/transmissions/' + encodeURIComponent(id));
+  const item = data.item, details = item.content || {};
+  const labels = { prepared: 'Préparée', sent: 'Remise déclarée', accepted: 'Acceptation déclarée',
+    rejected: 'Rejet déclaré', cancelled: 'Annulée' };
+  const download = (fileID, label) => fileID && button(label, { iconName: 'download', onClick: async () => {
+    try { await call('/v1/files/' + encodeURIComponent(fileID) + '/content', { download: true }); }
+    catch (error) { toast(errorMessage(error), 'error'); }
+  } });
+  return modal({ title: item.title, wide: true, content: h('div', { class: 'stack' },
+    h('p', { class: 'sq-inline-notice', text: 'Registre des remises et retours déclarés.' }),
+    h('p', { text: labels[item.state] || item.state }),
+    details.recipient && h('p', { text: 'Destinataire · ' + details.recipient }),
+    details.artifactSHA256 && h('code', { class: 'squad-digest', text: details.artifactSHA256 }),
+    download(details.artifactFileID, 'Télécharger la pièce préparée'),
+    section('Historique', ...(data.history || []).map(event => h('article', { class: 'stack' },
+      h('strong', { text: [labels[event.state] || event.state, event.external_reference].filter(Boolean).join(' · ') }),
+      h('p', { text: event.note }), download(event.evidence_file_id, 'Télécharger le justificatif')))),
+    data.historyLimited && h('p', { text: 'Historique limité aux 500 premières déclarations.' })) });
 }

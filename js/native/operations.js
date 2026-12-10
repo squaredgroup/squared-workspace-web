@@ -158,7 +158,11 @@ async function aftercare() {
     return root;
 }
 async function offline() {
-    const root = stack(), vault = new LocalVault(), list = stack(), chosen = new Set(), feedbackNode = stack(), docs = rows('documents').filter(d => d.storageKey);
+    const root = stack(), vault = new LocalVault(), list = stack(), feedbackNode = stack(), docs = rows('documents').filter(d => d.storageKey);
+    const project = select('', choices(rows('projects'), 'Tous les projets'));
+    const table = stack();
+    const actor = scope();
+    let copying = false;
     const fingerprint = d => [d.storageKey, d.modifiedAt, d.byteCount].join(':');
     const draw = async () => {
         list.replaceChildren();
@@ -171,20 +175,42 @@ async function offline() {
                 } }), button('Retirer la copie locale', { iconName: 'trash', onClick: async () => { await vault.remove(entry.id); await draw(); } })))));
         }
     };
-    root.append(notice('Copies choisies, chiffrées sur ce navigateur, expiration à 30 jours, 25 Mo par fichier. Les changements de droits ne sont reçus qu’à la reconnexion. L’accès web nécessite une session et un espace déjà chargés ; cette page ne rend pas toute l’application utilisable hors connexion.'), dataTable({ rows: docs, name: 'offline-choices', columns: [{ id: 'title', label: 'Document' }, { id: 'byteCount', label: 'Octets' }], selectionActions: selected => [{ label: 'Conserver ' + selected.length + ' copie(s)', icon: 'download', run: async () => {
-                    let count = 0;
-                    for (const doc of selected) {
-                        if (Number(doc.byteCount) > 25 * 1024 * 1024)
-                            throw Error(doc.title + ' dépasse 25 Mo.');
-                        const blob = await fileBlob(doc.storageKey);
-                        if (blob.size > 25 * 1024 * 1024)
-                            throw Error('Copie trop volumineuse.');
-                        await vault.put('file:' + doc.id, { title: doc.title, name: doc.originalFileName || doc.title, type: blob.type, bytes: encodeBytes(await blob.arrayBuffer()), savedAt: new Date().toISOString(), fingerprint: fingerprint(doc) });
-                        count++;
-                        feedbackNode.replaceChildren(notice(count + ' copie(s) préparée(s).', 'success'));
-                    }
-                    await draw();
-                } }] }), feedbackNode, h('h2', { text: 'Copies de ce compte' }), list);
+    const visible = () => docs.filter(doc => !project.value || doc.projectID === project.value || doc.parentId === project.value);
+    async function prepare(selected) {
+        if (copying) return;
+        copying = true;
+        project.disabled = true;
+        let count = 0;
+        const failures = [];
+        try {
+            for (const doc of selected) {
+                if (scope() !== actor || !root.isConnected) break;
+                try {
+                    if (Number(doc.byteCount) > 25 * 1024 * 1024) throw Error('Le fichier dépasse 25 Mo.');
+                    const blob = await fileBlob(doc.storageKey);
+                    if (scope() !== actor) break;
+                    if (blob.size > 25 * 1024 * 1024) throw Error('Copie trop volumineuse.');
+                    await vault.put('file:' + doc.id, { title: doc.title, name: doc.originalFileName || doc.title,
+                        type: blob.type, bytes: encodeBytes(await blob.arrayBuffer()), savedAt: new Date().toISOString(),
+                        fingerprint: fingerprint(doc) });
+                    count++;
+                } catch (error) { failures.push(doc.title + ' · ' + errorMessage(error)); }
+                feedbackNode.replaceChildren(notice(count + ' copie(s) préparée(s).'), ...failures.map(message => notice(message, 'error')));
+            }
+            if (scope() === actor && root.isConnected) await draw();
+        } finally { copying = false; project.disabled = false; drawTable(); }
+    }
+    function drawTable() {
+        const filtered = visible();
+        table.replaceChildren(...[project.value && filtered.length
+            ? button('Conserver les fichiers du projet', { iconName: 'download', onClick: () => prepare(filtered) }) : null,
+        dataTable({ rows: filtered, name: 'offline-choices', columns: [{ id: 'title', label: 'Document' }, { id: 'byteCount', label: 'Octets' }],
+            selectionActions: selected => [{ label: 'Conserver ' + selected.length + ' copie(s)', icon: 'download', run: () => prepare(selected) }] })].filter(Boolean));
+    }
+    project.addEventListener('change', drawTable);
+    drawTable();
+    root.append(notice('Copies choisies et chiffrées pour ce compte, avec une limite de 25 Mo par fichier. Une session déjà chargée permet de les ouvrir pendant une interruption de réseau.'),
+        field('Filtrer par projet', project), table, feedbackNode, h('h2', { text: 'Copies de ce compte' }), list);
     await draw();
     return root;
 }

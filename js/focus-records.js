@@ -174,6 +174,7 @@ export async function renderRecord(domain,id) {
   catch(error){return h("div",{},button("Retour à la liste",{onClick:back}),emptyState("Élément indisponible",errorMessage(error),"lock"));}
   const redraw=async()=>{const next=await renderRecord(domain,id);if(root.isConnected)root.replaceWith(next);};
   const actions=[button("Retour à la liste",{iconName:"ArrowLeft",onClick:back})];
+  if(domain==="projects")actions.push(button("Dossier de mission",{iconName:"folder",onClick:()=>openProjectJourney(record)}));
   if(canEditRecord(domain))actions.push(button("Modifier",{iconName:"edit",onClick:()=>editRecord(domain,record,redraw)}));
   if(["missions","contracts"].includes(domain)&&canEditRecord(domain)&&state.user?.permissions?.includes("sendMessages"))actions.push(button("Proposer dans une conversation",{iconName:"messages",kind:"primary",onClick:async()=>{const {openRecordProposal}=await import("./message-proposals.js");openRecordProposal(domain,record,redraw);}}));
   root.append(pageHeader({eyebrow:domainLabels[domain],title:titleOf(record),subtitle:statusLabel(valueOf(record,"status")),actions}));
@@ -236,4 +237,31 @@ export async function renderRecord(domain,id) {
     root.append(secondary);
   }
   return root;
+}
+
+async function openProjectJourney(project) {
+  const projectID = project.id;
+  const related = [
+    ["contracts", "Contrats"], ["missions", "Missions"],
+    ["deliverables", "Livrables"], ["validations", "Décisions"]
+  ].filter(([domain]) => canAccessSection(domain, state.user));
+  const linked = h("div", { role: "status", class: "stack" }, h("p", { text: "Lecture du suivi financier…" }));
+  const content = h("div", { class: "stack" }, h("p", {
+    text: [statusLabel(valueOf(project, "status")), dueOf(project) && dateLabel(dueOf(project))].filter(Boolean).join(" · ")
+  }), ...related.map(([domain, title]) => {
+    const records = list(domain).filter(record => parentOf(record) === projectID);
+    return h("section", { class: "native-panel stack" }, h("h3", { text: title }), ...(records.length
+      ? records.map(record => button(titleOf(record) + " · " + statusLabel(valueOf(record, "status")), {
+        iconName: "ArrowRight", onClick: () => { close(); openRecord(domain, record.id); }
+      }))
+      : [h("p", { text: "Aucune fiche reliée dans les données accessibles." })]));
+  }), linked);
+  const { close } = modal({ title: "Dossier de mission · " + titleOf(project), content, wide: true });
+  try {
+    const { commercialJourney } = await import("./native/record-links.js");
+    const next = await commercialJourney("projects", projectID, { beforeOpen: close });
+    if (linked.isConnected) linked.replaceChildren(next);
+  } catch (error) {
+    if (linked.isConnected) linked.replaceChildren(h("p", { role: "alert", text: errorMessage(error) }));
+  }
 }

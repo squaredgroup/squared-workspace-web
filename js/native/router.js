@@ -15,6 +15,9 @@ export async function renderNativePage(section,subpage=''){
   const {renderHome,renderPersonalNotes}=await import('./home.js');return section==='home'?renderHome():renderPersonalNotes();
  }
  if(section==='map'){const {renderWorldMap}=await import('./world-map.js');return renderWorldMap();}
+ if(section==='supplierPortal'){
+  const {renderSupplierPortal}=await import('./supplier-portal.js');return renderSupplierPortal();
+ }
  if(section==='finance'&&['incoming-electronic-invoices','electronic-invoicing'].includes(subpage)){
   const finance=await import('./electronic-invoices.js');return subpage==='incoming-electronic-invoices'?finance.renderIncomingInvoices():finance.renderQualification();
  }
@@ -34,6 +37,10 @@ export async function renderNativePage(section,subpage=''){
  if(section==='activity'&&(subpage==='operations'||subpage.startsWith('op-'))){const {renderOperations}=await import('./operations.js');return renderOperations(subpage);}
  if(section==='reports'){const {renderStatistics}=await import('./insights.js');return renderStatistics(subpage);}
  if(section==='documents'&&subpage==='imports'){const {importCenter}=await import('./evolution.js');return importCenter();}
+ if(section==='documents'&&['production-studio','galet-documents'].includes(subpage)){
+  const production=await import('./production.js');
+  return subpage==='production-studio'?production.renderProduction():production.renderDocumentAnalysis();
+ }
  if(section==='resources'&&subpage==='wiki'){const {wiki}=await import('./evolution.js');return wiki();}
  if(section==='dashboard'&&['getting-started','client-portal','synchronization','product-sources','pilotage-products'].includes(subpage)){const api=await import('./evolution.js');return subpage==='getting-started'?api.gettingStarted():subpage==='client-portal'?api.clientPortal():subpage==='synchronization'?api.synchronization():api.productConsole(subpage==='product-sources'?'sources':'overview');}
  if(section==='clients'&&subpage==='portal'){const {clientPortal}=await import('./evolution.js');return clientPortal();}
