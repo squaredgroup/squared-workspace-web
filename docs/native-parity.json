@@ -1,5 +1,5 @@
 {
-  "scope": "Synchronisation partielle avec Squad Mac 1.1.44 et avec les évolutions A4 et PDF préparées pour le build 56 le 10 décembre 2026.",
+  "scope": "Synchronisation partielle avec Squad Mac 1.1.46, build 57, le 10 décembre 2026.",
   "webRepository": "squaredgroup/squared-workspace-web",
   "webURL": "https://workspace.app.squaredgroup.studio/",
   "verificationMode": "source-inspection-and-compilation-only",
@@ -14,7 +14,17 @@
         "js/native/electronic-invoices.js",
         "js/native/evolution.js"
       ],
-      "changes": "Filtres des imports et rapprochements, qualification, accès direct à une remise déclarée et recherche dans les opérations visibles. Les métadonnées des reçus sont relues via l’API."
+      "changes": "Filtres des imports et rapprochements, qualification, accès direct à une remise déclarée et recherche dans les opérations visibles. Les métadonnées des reçus sont relues via l’API. Dates et empreintes des justificatifs affichées sur les remises."
+    },
+    {
+      "area": "Rapports croisés",
+      "native": [
+        "Features/Enterprise/WorkspaceCustomReportBuilder.swift"
+      ],
+      "web": [
+        "js/native/insights.js"
+      ],
+      "changes": "Choix d’un rapport et des axes, calcul serveur sur toutes les fiches autorisées, export CSV et limite de taille annoncée."
     },
     {
       "area": "Dossiers client et prestataire",
@@ -381,7 +391,7 @@
     "Rendu sur Mac et notamment dans Safari iPhone, puis parcours authentifiés sur les données et rôles autorisés."
   ],
   "formatVersion": 1,
-  "recordedAt": "2026-12-10T10:42:11.155970+00:00",
+  "recordedAt": "2026-12-10T10:51:20.673295+00:00",
   "nativeRoot": "/Users/squaredgroup/Desktop/Squared Workspace",
   "nativeCommit": "660a0b3bcbb01e6651bca39719a6b8e20c15b2b3",
   "includesUncommittedSources": true,
@@ -559,13 +569,13 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationWorkflowPanel.swift": "5205575f1577172e0ab0874e0325b2d4978845631f02c1e01e7df5178b7bbd55",
     "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "6473a0bc8a2cef83aeca097f0ce536a198d7e279d2535bf7d596b7f9bdeac029",
     "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessUnitsView.swift": "28632a8c7e6c99c4f8816fd8d8da475c093a67eecd7f5e94459812da4ce25bbd",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceCustomReportBuilder.swift": "899da196dd9f7e053cd31956371820c61a7e8dee622f70f32e09e7a4a3781e12",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceCustomReportBuilder.swift": "f4e1ed98a51f88986484f38b160d876ce5217be8a19692701942e6a7e8a782f8",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModuleView.swift": "b0eab4baadccaf918bdcde0dadf3cca681aae817934243e374c3916e7fcfd8a8",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModuleWrappers.swift": "b08f5ec60f6bd3aed3716e0553b51ed04991c41a2bbafd82fdc566fdec1452ed",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModulesView.swift": "55a074dcf64ead5376c1550c7f776181893c3cb2d298a26f3712a9ddd4c03f92",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseRecordComponents.swift": "7f0f555c53763fdfe595879524162c0ec042a1d9f1a9963b18e010a8f731d675",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseTable.swift": "97b2dfd1bcc4f0e899e293bd304398483afe07226fed0506e4c105d661485147",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "e070883eb4ecdd77c6161009a88a6a8f8d7ada7ac1dee01d6bd0c5b7ec23042c",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceToolsPanel.swift": "ad4623edbfe3bf83e34ef77a570e0dd5e31fc8a7c68725dcde482689d9d65ba3",
     "SquaredWorkspace/Features/Enterprise/WorkspaceFinanceWorkflowPanel.swift": "b72c8fd456fbd5e291eca3653a6f06b03019cf14ff6bd617d61e95064882cc2d",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingModel.swift": "a814654ccfffaaaebb06d3bc0379192be8a125de06bc87d6e8e087993936acee",
     "SquaredWorkspace/Features/Enterprise/WorkspaceGroupAccountingView.swift": "5c2dc3b1d8a72d10361022b50f2a597093f65145d369cb7bd7badbe8f07774fb",
@@ -1061,7 +1071,7 @@
     "Backend/src/config.ts": "64031919254c125927e4cb660878dec52a045db1b7633db59cbc45fce5394d71",
     "Backend/src/contract-integrity.ts": "a9b07d4bd9a32bfa52812d68df242d90a2de5227425f8ffec6dc7d7715e57015",
     "Backend/src/currency-money.ts": "11ba167d34cdb5cbc5a5b516f30f9c0bedf39bb684c347793ac1bdbb4bee0ae1",
-    "Backend/src/custom-report-query.ts": "c00e9c85af6e51dbde81ae91dba4b77e9497fcd03d3bb70167eeccdfb6756f38",
+    "Backend/src/custom-report-query.ts": "1bb204fc09b6b4ad5914287a020a3d780ab8e5a4298831d09d783efa6a94ecc0",
     "Backend/src/database-backup.ts": "b15fa631e5edd2e8fac69cad626c358dab81466c619529ccd14f42435402dc8b",
     "Backend/src/db.ts": "d842c12a9523ec443f21071ac16b8e0cdb71fe17db5f0feec506fc0cb611906d",
     "Backend/src/domain-pagination.ts": "d9dfb8e457990efc2e4df3a2dc02dd333fb1289495a3d16fff19a8e3f71dfbef",
@@ -1162,7 +1172,7 @@
     "Backend/src/server-context.ts": "184127207f226bb4c3c069b78e3968cf325843b39fe2f473057146f488bac736",
     "Backend/src/server-continuity-routes.ts": "4f7e8db026962f518285c119b815ef394e9d2b4d04a5f715a50a3f9e630e7177",
     "Backend/src/server-contract-sync-routes.ts": "1c493230d1272741ce917c35ef3e51367657d0ad27093e51cdea99b49e591e34",
-    "Backend/src/server-custom-report-routes.ts": "0d4f8dd037edb167a872c95e86fc51cb8a46ca4d197ece2642d0e42c557e26f2",
+    "Backend/src/server-custom-report-routes.ts": "dcffd86d38ac0e7086fc8738521fb590ee99c3d9120ee534eded35cbd55ee760",
     "Backend/src/server-data-lifecycle-routes.ts": "623ec2c008d4446e6968be42dc375075e4374f1201dd9c5623925d258914b5b4",
     "Backend/src/server-document-folders.ts": "8772bae2d6c10f23800b14a3759d674d0497d48ecbeced3d2b080914e5230f44",
     "Backend/src/server-document-search-routes.ts": "0da1fca8cfdf367bd597bafeafde644780c1246ef2fa90d306509fa105c24791",
@@ -1322,6 +1332,11 @@
       "id": "mac-studio-and-galet",
       "state": "partially-reported",
       "detail": "Le navigateur couvre l’aperçu A4, le brouillon local, les images et le texte de PDF choisis. Le détourage Vision, le montage vidéo, le remplissage et l’assemblage PDF, la synthèse Apple et l’OCR équivalent restent propres à la version native ou en attente de report. L’ouverture à la page depuis l’index de recherche global est en cours de livraison côté Mac."
+    },
+    {
+      "id": "cross-report-formulas-and-drilldown",
+      "state": "partially-reported",
+      "detail": "Le calcul intégral des effectifs est commun. Les formules et l’accès aux fiches depuis une cellule restent à développer."
     }
   ],
   "staticAssets": [

@@ -2,6 +2,7 @@ import { state, setRoute } from '../store.js';
 import { listSpecialized, uploadFile, saveSpecialized } from '../api.js';
 import { h, field, select, input, button, pageHeader, modal, toast, emptyState, errorMessage, formatDate } from '../ui.js';
 import { call } from './api.js';
+import { modal as scopedModal } from './operation-kit.js';
 import { hasAny, scope, dataTable, downloadBlob, textOf } from './components.js';
 
 const base = '/v1/workflows/finance/electronic-invoicing/';
@@ -361,7 +362,9 @@ export function renderQualification() {
 }
 
 export async function openTransmissionReceipt(id) {
+  const owner = scope();
   const data = await call('/v1/workflows/finance/transmissions/' + encodeURIComponent(id));
+  if (scope() !== owner) return;
   const item = data.item, details = item.content || {};
   const labels = { prepared: 'Préparée', sent: 'Remise déclarée', accepted: 'Acceptation déclarée',
     rejected: 'Rejet déclaré', cancelled: 'Annulée' };
@@ -369,7 +372,7 @@ export async function openTransmissionReceipt(id) {
     try { await call('/v1/files/' + encodeURIComponent(fileID) + '/content', { download: true }); }
     catch (error) { toast(errorMessage(error), 'error'); }
   } });
-  return modal({ title: item.title, wide: true, content: h('div', { class: 'stack' },
+  return scopedModal({ title: item.title, wide: true, content: h('div', { class: 'stack' },
     h('p', { class: 'sq-inline-notice', text: 'Registre des remises et retours déclarés.' }),
     h('p', { text: labels[item.state] || item.state }),
     details.recipient && h('p', { text: 'Destinataire · ' + details.recipient }),
@@ -377,6 +380,9 @@ export async function openTransmissionReceipt(id) {
     download(details.artifactFileID, 'Télécharger la pièce préparée'),
     section('Historique', ...(data.history || []).map(event => h('article', { class: 'stack' },
       h('strong', { text: [labels[event.state] || event.state, event.external_reference].filter(Boolean).join(' · ') }),
-      h('p', { text: event.note }), download(event.evidence_file_id, 'Télécharger le justificatif')))),
+      event.created_at && h('time', { datetime: event.created_at, text: formatDate(event.created_at, true) }),
+      event.note && h('p', { text: event.note }),
+      download(event.evidence_file_id, 'Télécharger le justificatif'),
+      event.evidence_sha256 && h('p', {}, 'Empreinte du justificatif ', h('code', { class: 'squad-digest', text: event.evidence_sha256 }))))),
     data.historyLimited && h('p', { text: 'Historique limité aux 500 premières déclarations.' })) });
 }

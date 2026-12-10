@@ -1,4 +1,4 @@
-import { state, setRoute, h, button, field, input, select, card, emptyState, call, rows, stack, actions, notice, hasAny, errorBox } from './operation-kit.js';
+import { state, setRoute, h, button, field, input, select, card, emptyState, call, rows, stack, actions, notice, hasAny, errorBox, scope } from './operation-kit.js';
 import { dataTable, downloadBlob, displayValue, tone, labelFor } from './components.js';
 import { pageHeader, formatDate, statusText } from '../ui.js';
 import { NATIVE_PAGES } from './catalog.js';
@@ -137,6 +137,7 @@ export async function renderStatistics(subpage = '') {
         return root;
     }
     if (page === 'Personnalisés') {
+        root.append(await crossReport(timezone));
         root.append(await renderBusinessPage('reports', subpage));
         return root;
     }
@@ -201,5 +202,100 @@ export async function renderStatistics(subpage = '') {
     if (page !== 'Évolution')
         root.append(h('h2', { text: 'Évolution et comparaison' }), history(timezone));
     return root;
+}
+
+async function crossReport(timezone) {
+    const owner = scope();
+    const labels = { status: 'État', currency: 'Devise', client: 'Client', projectName: 'Projet',
+        ownerName: 'Responsable', dimension: 'Dimension' };
+    const quick = { id: '', title: 'Projets · tableau croisé',
+        configuration: { source: 'projects', columns: ['title', 'status', 'client', 'ownerName'], timezone } };
+    const reports = [quick];
+    const feedback = h('div', { role: 'status' }), result = h('div', { class: 'stack' });
+    try {
+        const saved = await call('/v1/workflows/custom-reports');
+        if (scope() === owner) reports.push(...(saved.reports || []));
+    } catch (error) { feedback.replaceChildren(errorBox(error)); }
+    const report = select('', reports.map(entry => ({ value: entry.id, label: entry.title })));
+    const row = select('', []), column = select('', []);
+    const calculate = button('Calculer sur toutes les fiches autorisées', { kind: 'primary', iconName: 'chart', onClick: load });
+    let active = quick, busy = false;
+    const validate = () => { calculate.disabled = busy || !row.value || !column.value || row.value === column.value; };
+    const reset = () => {
+        active = reports.find(entry => entry.id === report.value) || quick;
+        const axes = (active.configuration?.columns || []).filter(key => Object.hasOwn(labels, key)
+            && (key !== 'dimension' || active.configuration.dimension));
+        for (const control of [row, column]) control.replaceChildren(...axes.map(value => h('option', {
+            value, text: value === 'dimension' ? active.configuration.dimension.label || labels[value] : labels[value]
+        })));
+        row.value = axes[0] || '';
+        column.value = axes[1] || '';
+        result.replaceChildren();
+        if (axes.length < 2) result.append(notice('Ajoutez deux colonnes compatibles à la configuration de ce rapport.'));
+        validate();
+    };
+    function show(pivot) {
+        result.replaceChildren(h('p', { text: Number(pivot.count).toLocaleString('fr-FR') + ' fiche(s) autorisée(s) dans le périmètre du rapport.' }));
+        const cells = pivot.cells || [];
+        if (pivot.limited) {
+            result.append(notice('Le tableau dépasse 40 lignes ou 12 colonnes. Affinez le rapport ou changez d’axes.', 'error'));
+            return;
+        }
+        if (!cells.length) return;
+        const keys = new Map(), columns = new Set();
+        for (const cell of cells) {
+            if (!keys.has(cell.row)) keys.set(cell.row, new Map());
+            keys.get(cell.row).set(cell.column, Number(cell.count));
+            columns.add(cell.column);
+        }
+        const showValue = (value, axis) => value === null ? 'Non renseigné' : axis === 'status' ? statusText(value) : value;
+        const columnKeys = [...columns];
+        const title = row.selectedOptions[0]?.textContent || labels[pivot.row];
+        const matrix = [...keys].map(([value, counts]) => ({ label: showValue(value, pivot.row),
+            values: columnKeys.map(key => counts.get(key) || 0) }));
+        const header = columnKeys.map(key => showValue(key, pivot.column));
+        const table = h('table', { class: 'sq-table' },
+            h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: title }), ...header.map(text => h('th', { scope: 'col', text })))),
+            h('tbody', {}, ...matrix.map(line => h('tr', {}, h('th', { scope: 'row', text: line.label }),
+                ...line.values.map(text => h('td', { text }))))));
+        const csvCell = value => {
+            const text = String(value ?? ''), escaped = /^[=+\-@\t\r]/.test(text.trimStart()) ? "'" + text : text;
+            return '"' + escaped.replaceAll('"', '""') + '"';
+        };
+        result.append(h('div', { class: 'sq-table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Tableau croisé complet' }, table), button('Exporter le tableau croisé', {
+            iconName: 'download', onClick: () => {
+                const csv = [[title, ...header], ...matrix.map(line => [line.label, ...line.values])]
+                    .map(line => line.map(csvCell).join(',')).join('\r\n');
+                downloadBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), 'tableau-croise.csv');
+            }
+        }));
+    }
+    async function load() {
+        if (busy || !row.value || !column.value || row.value === column.value) return;
+        busy = true;
+        report.disabled = row.disabled = column.disabled = true; validate();
+        feedback.textContent = 'Calcul du tableau croisé…';
+        result.replaceChildren();
+        const rowAxis = row.value, columnAxis = column.value;
+        try {
+            const response = await call('/v1/workflows/custom-reports/preview', { method: 'POST', body: {
+                title: active.title, configuration: active.configuration, includeExports: false, pivot: { row: rowAxis, column: columnAxis }
+            } });
+            if (scope() !== owner) return;
+            const pivot = response.pivot;
+            if (!pivot || pivot.row !== rowAxis || pivot.column !== columnAxis) throw Error('Le calcul du tableau croisé est indisponible sur ce serveur.');
+            if (!pivot.limited && pivot.cells?.reduce((total, cell) => total + Number(cell.count), 0) !== Number(pivot.count))
+                throw Error('Le total du tableau croisé est incomplet. Relancez le calcul.');
+            feedback.textContent = '';
+            show(pivot);
+        } catch (error) { if (scope() === owner) feedback.replaceChildren(errorBox(error)); }
+        finally { busy = false; report.disabled = row.disabled = column.disabled = false; validate(); }
+    }
+    report.addEventListener('change', reset);
+    for (const control of [row, column]) control.addEventListener('change', () => { result.replaceChildren(); validate(); });
+    reset();
+    return card('Tableau croisé · nombre de fiches', 'Calcul sur les données du rapport accessibles à ce compte',
+        stack(field('Rapport', report), h('div', { class: 'form-row' }, field('Lignes', row), field('Colonnes', column)),
+            calculate, feedback, result));
 }
 function statusDotValue(value) { return h('span', { class: 'sq-status sq-tone-' + tone(value) }, h('i', { 'aria-hidden': 'true' }), h('span', { text: statusText(value) })); }
