@@ -104,7 +104,11 @@ export function openSupplierThread(record, { manage = false, drafts, onChanged =
       h('article', { class: 'native-panel stack' }, h('time', { dateTime: entry.createdAt, text: formatDate(entry.createdAt) }),
         h('p', { text: entry.body }), entry.fileID && button('Télécharger ' + entry.name, { iconName: 'download', onClick: async () => {
           try { await call('/v1/files/' + encodeURIComponent(entry.fileID) + '/content', { download: true }); }
-          catch (error) { feedback.replaceChildren(failure(error)); }
+          catch (error) {
+            if (scope() !== owner) return;
+            if ([401, 403, 404].includes(error.status)) await load();
+            feedback.replaceChildren(failure(error));
+          }
         } }))));
     if (!entries.length) log.append(h('p', { text: 'Aucun échange enregistré dans ce dossier.' }));
     if (cursor) log.append(button('Charger la suite', { onClick: () => load(true) }));
