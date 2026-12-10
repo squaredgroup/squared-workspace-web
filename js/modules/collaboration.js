@@ -277,7 +277,7 @@ export async function openCase(summary, changed = () => {}, openPerson = id => s
     title: detail.name, subtitle:'Dossier de collaboration', wide: true, className:'sq-collaboration-sheet',
     content: stack(information,
       button('Ouvrir la fiche People', { onClick: () => { dialog.close(); void openPerson(detail.personId); } }),
-      actions(button('Aperçu A4', { iconName:'document', onClick:()=>previewCollaboration(detail, answersAsDisplayed(detail)) }),
+      actions(button('Aperçu A4', { iconName:'document', onClick:()=>previewCollaboration(detail) }),
         button('Corriger les réponses', { iconName:'edit', onClick:correct }),
         button('Note d’entretien', { iconName:'document', onClick:interview }),
         hasAny('manageTasks') ? button('Planifier l’entretien', { iconName:'calendar', onClick:schedule }) : null),

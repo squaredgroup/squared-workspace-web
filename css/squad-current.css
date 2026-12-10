@@ -108,3 +108,32 @@
 .squad-home-send>.icon{transform:rotate(-45deg)}
 .squad-collaboration-print{page:squad-dossier}
 @page squad-dossier{size:A4;margin:12mm}
+
+.squad-people-paper-viewer{display:grid;gap:14px}
+.squad-people-paper-controls{width:min(100%,580px);margin-inline:auto}
+.squad-people-paper-controls>label{max-width:260px}
+.squad-collaboration-print.squad-people-paper{width:min(100%,580px);padding:clamp(18px,5vw,41px);border-radius:8px;line-height:1.45;overflow-wrap:anywhere;page:squad-people-dossier}
+.squad-people-paper>header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:5px 12px;border-top:2px solid #161616;border-bottom:0;padding:10px 0 0;margin:0 0 24px;font-size:12px}
+.squad-people-paper>header span,.squad-people-paper-reference,.squad-people-paper-meta>span,.squad-people-paper footer{color:#535353;font-size:12px}
+.squad-people-paper h1{font-size:clamp(21px,4vw,27px);line-height:1.14;margin:0 0 5px}
+.squad-people-paper p{margin:0}
+.squad-people-paper-meta{display:grid;gap:3px;border-bottom:1px solid #d5d5d5;margin-top:18px;padding-bottom:13px}
+.squad-people-paper-meta>strong{font-size:17px}
+.squad-people-paper>section{border:0;padding:0;margin:15px 0 0}
+.squad-people-paper section>h2{font-size:13px;margin:0;background:#f4f4f4;padding:7px 10px;border-inline-start:2px solid #171717}
+.squad-people-paper-answer{padding:9px 0;border-bottom:1px solid #e4e4e4}
+.squad-people-paper-answer h3{font-size:12.5px;line-height:1.4;margin:0 0 3px;color:#171719}
+.squad-people-paper-answer p,.squad-people-paper-answer ul{font-size:13px;line-height:1.45;margin:0}
+.squad-people-paper-answer ul{padding-inline-start:18px;white-space:pre-wrap}
+.squad-people-paper-attribution{display:block;margin-top:4px;font-size:10px;color:#535353}
+.squad-people-paper>footer{padding-top:12px}
+
+@page squad-people-dossier{size:A4;margin:16mm}
+@media print{
+ .squad-people-paper-controls{display:none!important}
+ .squad-people-paper-viewer{display:block}
+ .squad-collaboration-print.squad-people-paper{width:auto;padding:0;border-radius:0}
+ .squad-people-paper>header,.squad-people-paper h1,.squad-people-paper h3{break-after:avoid}
+ .squad-people-paper-meta{break-inside:avoid}
+ .squad-people-paper-answer p,.squad-people-paper-answer li{orphans:3;widows:3}
+}
