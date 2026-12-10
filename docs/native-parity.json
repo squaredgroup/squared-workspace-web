@@ -403,7 +403,7 @@
     "Rendu sur Mac et notamment dans Safari iPhone, puis parcours authentifiés sur les données et rôles autorisés."
   ],
   "formatVersion": 1,
-  "recordedAt": "2026-12-10T11:00:08.291944+00:00",
+  "recordedAt": "2026-12-10T11:05:37.647450+00:00",
   "nativeRoot": "/Users/squaredgroup/Desktop/Squared Workspace",
   "nativeCommit": "660a0b3bcbb01e6651bca39719a6b8e20c15b2b3",
   "includesUncommittedSources": true,
@@ -579,7 +579,7 @@
     "SquaredWorkspace/Features/Enterprise/WorkspaceActivityTemplatePanel.swift": "03774b32a1325b360dd4ca7a0b4897543ccbc5578a2a96856aed6b8f1f3a0a45",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationFlowGraph.swift": "ba70a87d194d2e106e2eca8e7ddebe2cf5ed84a9f4162bb728b792cb1282faa9",
     "SquaredWorkspace/Features/Enterprise/WorkspaceAutomationWorkflowPanel.swift": "5205575f1577172e0ab0874e0325b2d4978845631f02c1e01e7df5178b7bbd55",
-    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "0b47d81390b795e1df6ac46734375de6b4d531e4e579427c67d39409824e28fd",
+    "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessCatalog.swift": "93cdc9f5391a3b8e924725d7b51858f248f10358aae80ea656cb5ebdf177e1f6",
     "SquaredWorkspace/Features/Enterprise/WorkspaceBusinessUnitsView.swift": "28632a8c7e6c99c4f8816fd8d8da475c093a67eecd7f5e94459812da4ce25bbd",
     "SquaredWorkspace/Features/Enterprise/WorkspaceCustomReportBuilder.swift": "f4e1ed98a51f88986484f38b160d876ce5217be8a19692701942e6a7e8a782f8",
     "SquaredWorkspace/Features/Enterprise/WorkspaceEnterpriseModuleView.swift": "b0eab4baadccaf918bdcde0dadf3cca681aae817934243e374c3916e7fcfd8a8",
